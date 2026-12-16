@@ -1,0 +1,49 @@
+{
+  "env_id": "SuperMarioBros-1-1-v0",
+  "seed": 0,
+  "stack_size": 4,
+  "frame_skip": 4,
+  "max_pool": false,
+  "reset_noops": 30,
+  "stall_steps": 60,
+  "reward_scale": 50,
+  "flag_bonus_raw": 100,
+  "extra_death_penalty_raw": 0,
+  "max_episode_steps": 6000,
+  "gamma": 0.99,
+  "dev_n": 15,
+  "test_n": 30,
+  "icm": false,
+  "end_note": "300 万步与独立评估完成 · 等待 Gate 1 复核",
+  "algorithm": "dqn",
+  "tag": "gate1b_dqn",
+  "phase": "Gate 1B · DQN",
+  "actions": [
+    [
+      "right"
+    ],
+    [
+      "right",
+      "A"
+    ]
+  ],
+  "replay_capacity": 300000,
+  "n_step": 3,
+  "epsilon_steps": 200000,
+  "epsilon_end": 0.05,
+  "learning_starts": 10000,
+  "train_every": 4,
+  "lr": 0.0001,
+  "adam_eps": 0.00015,
+  "tau": 0.005,
+  "grad_clip": 10,
+  "batch_size": 64,
+  "total_steps": 3000000,
+  "eval_every": 100000,
+  "sample_eval": false,
+  "monitor_group": [
+    "exp_gate1a_ppo_seed0",
+    "exp_gate1b_dqn_seed0"
+  ],
+  "num_envs": 4
+}

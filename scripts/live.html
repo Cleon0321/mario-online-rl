@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>马里奥 · 训练监测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#202f2e;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1100px;padding:32px 24px 60px;margin:auto}
+header,.row,footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}header{font-size:14px;border-bottom:1px solid #cbd2cc;padding-bottom:16px}header b{font:700 15px monospace;letter-spacing:1px}h1{font-size:clamp(23px,4vw,34px);line-height:1.35;letter-spacing:-.8px;margin:25px 0 16px}h2{font-size:17px;margin:0 0 10px}small,.muted{color:#586762;font-size:13px}
+#state{color:#126050;background:#d9eee1;border-radius:20px;padding:4px 14px;font-weight:700}#state.warn{color:#9b3723;background:#fee1d1}
+.panel,article{background:white;border:1px solid #dde2dc;border-radius:14px;padding:20px;min-width:0}.lead{background:#133c36;color:white;border:0}.lead small{color:#bfdbd3}.lead strong{font-size:28px}.lead span{font-size:17px}progress{display:block;width:100%;height:12px;appearance:none;margin:12px 0 18px;border:none;border-radius:9px;overflow:hidden;background:#3c5e54}progress::-webkit-progress-bar{background:#3c5e54}progress::-webkit-progress-value{background:#b5eb7a}progress::-moz-progress-bar{background:#b5eb7a}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}.plots{grid-template-columns:1fr 1fr}.grid strong{font-size:24px;display:block;margin:6px 0;overflow-wrap:anywhere}canvas{width:100%;display:block;height:166px}
+#metrics{font-family:monospace;overflow-wrap:anywhere}button,a{color:#106054;font:inherit;cursor:pointer}button{border:1px solid #c0cec3;border-radius:8px;background:white;padding:4px 12px}.table{overflow:auto;max-height:360px}table{border-collapse:collapse;font-size:14px;width:100%;white-space:nowrap}td,th{border-bottom:1px solid #eee;text-align:right;padding:9px}th{position:sticky;top:0;background:#f5f6f2}td:first-child,th:first-child{text-align:left}footer{margin-top:18px;overflow-wrap:anywhere}#note{overflow-wrap:anywhere}#tick{margin-right:10px}
+@media(max-width:740px){main{padding:16px 12px}.grid{grid-template-columns:1fr 1fr}.plots{grid-template-columns:1fr}article{padding:14px}.grid strong{font-size:20px}.lead strong{font-size:24px}}
+</style>
+<main><header><b>◆ &nbsp; MARIO / ONLINE RL</b><div><small id="tick"></small><button onclick="location.reload()">立即刷新</button></div></header>
+<div class="row"><h1 id="title"></h1><span id="state"></span></div>
+<section class="panel lead"><div class="row"><strong id="percent"></strong><span id="steps"></span></div><progress id="bar"></progress>
+<div class="row"><span id="note"></span><small id="time"></small></div></section>
+<div class="grid">
+<article><small>纯训练速度</small><strong id="speed"></strong><small id="unit"></small></article>
+<article><small>纯训练预计剩余</small><strong id="eta"></strong><small id="elapsed"></small></article>
+<article><small>训练触旗次数</small><strong id="flags"></strong><small id="updates"></small></article>
+<article><small>最近评估通关</small><strong id="eval"></strong><small id="label"></small></article></div>
+<div class="muted" id="metrics"></div>
+<div class="grid plots"><article><h2 id="plot1"></h2><canvas id="p1"></canvas></article><article><h2 id="plot2"></h2><canvas id="p2"></canvas></article></div>
+<section class="panel"><h2>独立评估记录</h2><small>原生回报 · 不计训练触旗 · ε 与采样模式分列于模型名称</small><div class="table">
+<table><thead><tr><th>权重 / 策略</th><th>通关</th><th>平均最远 x</th><th>平均回报</th><th>死亡</th><th>超时</th><th>录像</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty" class="muted">尚无评估结果，训练数据保留在上方。</p></section>
+<footer><small id="name"></small><div><a href="./PLACEHOLDER/progress.json">进度数据</a>　<a href="./PLACEHOLDER/events.jsonl">事件记录</a></div></footer>
+<p class="muted"><!--links--></p>
+</main><script>
+const d=/*DATA*/null;
+const el=id=>document.getElementById(id),set=(id,value)=>el(id).textContent=value,fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:1});
+const duration=n=>n==null?'待估计':n<60?Math.ceil(n)+' 秒':Math.floor(n/60)+' 分 '+Math.floor(n%60)+' 秒';
+function draw(id,values,color){
+ const cv=el(id),w=cv.clientWidth,h=cv.clientHeight,g=cv.getContext('2d'),ratio=window.devicePixelRatio||1;
+ cv.width=w*ratio;cv.height=h*ratio;g.scale(ratio,ratio);g.font='12px system-ui';g.fillStyle='#62736c';
+ if(!values.length){g.textAlign='center';g.fillText('等待首批数据',w/2,h/2);return}
+ const lo=Math.min(0,...values),hi=Math.max(1,...values),X=i=>58+(w-78)*i/Math.max(1,values.length-1),Y=v=>12+(hi-v)/(hi-lo)*(h-43);
+ [hi,(hi+lo)/2,lo].forEach(v=>{g.fillText(fmt(v),0,Y(v)+4);g.fillStyle='#e0e6df';g.fillRect(54,Y(v),w-64,1);g.fillStyle='#62736c'});
+ g.beginPath();values.forEach((v,i)=>g.lineTo(X(i),Y(v)));g.strokeStyle=color;g.lineWidth=2.3;g.stroke();
+ const i=values.length-1;g.fillStyle=color;g.beginPath();g.arc(X(i),Y(values[i]),4,0,2*Math.PI);g.fill();g.fillText('最新 '+fmt(values[i]),58,h-5);g.textAlign='right';g.fillText('共 '+values.length+' 个记录点',w-8,h-5);
+}
+const old=d.unit==='局',v=d.evaluation,series=old?d.evaluations:d.history;
+function render(){
+ set('title',d.phase);set('percent', (d.step/d.total*100).toFixed(1)+'%');el('bar').value=d.step/d.total;
+ set('steps',fmt(d.step)+' / '+fmt(d.total)+' '+d.unit);set('note',d.note);
+ set('time','数据更新 '+new Date(d.time*1000).toLocaleString('zh-CN',{hour12:false}));
+ set('speed',d.speed?d.speed.toFixed(old?2:1):'—');set('unit',d.unit+' / 秒 · 含评估 '+(d.step?fmt(d.step/d.elapsed):'—'));set('elapsed','已用 '+duration(d.elapsed));
+ set('flags',d.train_flags??'—');set('updates',d.updates==null?'冻结模型诊断':fmt(d.updates)+' 次参数更新');
+ set('eval',v?v.wins+' / '+v.n:'—');set('label',v?v.label:'等待评估');set('name',d.name+' · PID '+d.pid);set('metrics',d.metrics||'');
+ set('plot1',old?'各组评估 · 平均最远 x':'近期训练 · 平均最远 x');set('plot2',old?'各组评估 · 平均原生回报':'近期训练 · 平均原生回报');
+ el('empty').hidden=!!v;
+ d.evaluations.slice().reverse().forEach(r=>{const tr=el('rows').insertRow();
+ [r.label,r.wins+'/'+r.n,fmt(r.x),fmt(r.raw),r.death,r.timeout].forEach(n=>tr.insertCell().textContent=n);
+ const td=tr.insertCell(),base=document.querySelector('footer a').getAttribute('href');
+ if(r.clips){
+   const select=document.createElement('select');select.append(new Option('选择录像 · '+r.n+' 局',''));
+   const labels={flag_get:'通关',level_review:'关卡变化待复核',roof_or_warp_review:'疑似屋顶卡墙',stall_review:'停滞待复核',game_timeout:'超时',death:'死亡'};
+   r.clips.forEach((c,i)=>select.append(new Option((i+1)+' · '+(labels[c.hint]||c.hint)+' · x '+c.x,c.video)));
+   select.onchange=()=>{if(select.value)location.href=base.replace('progress.json',select.value)};
+   td.appendChild(select);
+ }else if(r.video){const a=document.createElement('a');a.href=base.replace('progress.json',r.video);a.textContent='播放';td.appendChild(a)}else td.textContent='—'})
+}
+function plots(){draw('p1',series.map(r=>r.x),'#147562');draw('p2',series.map(r=>r.raw),'#c7642d')}
+function check(){
+ const active=['运行中','排队中'].includes(d.status),stale=active&&Date.now()/1000-d.time>90;
+ set('state',stale?'超过 90 秒未更新':d.status);el('state').className=stale||d.status==='异常'?'warn':'';
+ set('eta',stale||!active?'—':duration(d.eta));set('tick','每 5 秒刷新 · 当前阶段')
+}
+render();plots();check();window.onresize=plots;
+if(/*ACTIVE*/true){setInterval(()=>{if(document.activeElement.tagName!=='SELECT')location.reload()},5000)}else{set('tick','历史记录')}
+</script></html>

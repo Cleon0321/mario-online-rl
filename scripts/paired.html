@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>马里奥 · 训练总览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f2;color:#18352f;font:15px/1.55 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1280px;margin:auto;padding:28px 32px 48px}.row,header,nav,.key{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid #cdd8d2;padding-bottom:16px}header b{font:700 15px monospace;letter-spacing:1px}
+i{display:inline-block;width:9px;height:9px;background:#17836c;border-radius:50%;margin-right:6px}
+h1{font-size:clamp(27px,4vw,36px);margin:24px 0 3px;letter-spacing:-1px}h2{font-size:21px;margin:2px 0}p{margin:8px 0}a{color:#086853;text-underline-offset:4px}
+small,.muted,footer{font-size:13px;color:#526b63}button,.link{border-radius:7px;background:#fff;border:1px solid #ccdad2;padding:6px 12px;font:inherit;cursor:pointer;color:#145c49;text-decoration:none}
+a:hover,button:hover{color:#a34d1d}button:focus-visible,a:focus-visible{outline:3px solid #e7a153}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;margin:20px 0}
+section{min-width:0;background:white;border:1px solid #dce4dd;border-radius:16px;padding:22px;overflow-wrap:anywhere}
+em{font-weight:500;font-style:normal;border-radius:18px;padding:4px 11px;font-size:13px;background:#eff2ee;color:#4b615a}
+em.run{color:#12604e;background:#ddf2e8}em.warn,.warn{color:#9a3f15;background:#fff0dc}
+progress{width:100%;height:8px;background:#e4ebe5;border:none;appearance:none;border-radius:10px;overflow:hidden;display:block;margin:8px 0 12px}
+progress::-webkit-progress-bar{background:#e4ebe5}progress::-webkit-progress-value{background:#148369}progress::-moz-progress-bar{background:#148369}
+.pct{font-size:32px;font-weight:680;letter-spacing:-1px}.phase{font:700 13px monospace;letter-spacing:.7px;color:#547067}
+.speed{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0 10px}.speed div+div{border-left:1px solid #dce4de;padding-left:16px}
+.speed b{display:block;font-size:23px;line-height:1.4}.well{background:#f4f7f4;padding:12px 14px;border-radius:10px;margin-top:12px;font-size:14px;min-height:80px}
+hr{border:0;border-top:1px solid #dde5df;margin:18px 0 14px}.key{gap:13px;font-size:13px;justify-content:flex-start}
+.key span:before{content:"";display:inline-block;width:16px;border-top:3px solid #177962;margin:0 6px 3px 0}
+.key span+span:before{border-color:#c77130}.key small{margin-left:auto}
+.graph{width:100%;display:block;margin:6px 0 0}table{width:100%;font-size:14px;border-collapse:collapse}th,td{text-align:right;padding:7px 0;border-bottom:1px solid #e6ece6}th{font-size:13px;color:#537065;font-weight:500}th:first-child,td:first-child{text-align:left}
+nav{margin-top:14px;font-size:14px}.score{font-weight:700;color:#146853}.bad{color:#ab4119}.callout{padding:10px 13px;margin-top:12px;border-radius:9px;font-size:13px}.metrics{margin:10px 0;font-size:13px;color:#597069}
+footer{margin-top:20px}footer a{margin-right:12px}#poll{margin-right:12px}
+@media(max-width:760px){main{padding:14px}section{padding:16px}header b{font-size:13px}#poll{display:block}nav{gap:14px}}
+</style>
+<main><header><b>◆　MARIO / ONLINE RL</b><div class="row"><small id="poll">正在读取进度</small><button id="reload">立即刷新</button></div></header>
+<h1>训练总览</h1>
+<p><a href="./exp_plan_a/live.html">方案一 · 1-2 四组 PPO 对照、实时进度与录像 →</a></p>
+<div class="muted">Seed 0　·　决策步按所有环境合计　·　通关率来自独立评估</div>
+<div id="cards" class="grid"><!--GROUP--></div>
+<footer><p id="method">速度单位为决策步/秒。含评估均速按启动以来的实际用时计算。预计剩余时间依据当前训练均速和历史每局开销推算，包含周期与最终评估，超时局较多时可能延长。</p>
+<p>训练触旗与评估通关分开统计。表内通关次数可打开对应录像，详情页可查看完整评估记录。</p>
+<p><a href="./exp_gate2a_ppo_seed0/live.html">1-2 详细记录</a>
+<a href="./exp_gate0_diagnosis_seed0/live.html">冻结模型</a><a href="./exp_gate0_ppo_actors_seed0/live.html">PPO 短测</a><a href="./exp_gate0_dqn_seed0/live.html">DQN 短测</a></p></footer>
+</main>
+<script>
+const snapshot=/*SNAPSHOT*/null;
+const names=snapshot?snapshot.map(d=>d.name):['exp_gate1a_ppo_seed0','exp_gate1b_dqn_seed0','exp_gate2a_ppo_seed0'];
+const cards=document.getElementById('cards'),statusLine=document.getElementById('poll');
+const fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:1}),clock=t=>new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:false});
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const duration=s=>s<60?'不到 1 分钟':(s>=3600?Math.floor(s/3600)+' 小时 ':'')+Math.floor(s%3600/60)+' 分钟';
+function estimated(d){
+ if(!d.speed||!d.step)return '待估计';
+ const ppo=d.name.includes('ppo'),interval=d.name.includes('gate2a')?500000:100000;
+ const plan=(Math.ceil(d.total/interval)*15+60)*(ppo?2:1);
+ const done=d.evaluations.reduce((a,e)=>a+e.n,0),remaining=Math.max(0,plan-done);
+ const train=(d.total-d.step)/d.speed;
+ if(!done)return '训练约 '+duration(train)+'，评估待估计';
+ const mean=Math.max(0,d.elapsed-d.step/d.speed)/done;
+ return '含评估约剩 '+duration(train+mean*remaining);
+}
+function graph(d){
+ const lines=['dev_','sample_'].map((prefix,j)=>{
+  const events=d.evaluations.filter(e=>e.label.startsWith(prefix));
+  if(!events.length)return '';
+  const points=events.map(e=>[34+292*e.step/d.total,77-67*e.wins/e.n]);
+  const color=j?'#c77130':'#177962';
+  return `<polyline points="${points.map(p=>p.join(',')).join(' ')}" stroke="${color}" stroke-width="2" fill="none"/>`+
+   points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="2.6" fill="${color}"><title>${fmt(events[i].step)} 步 · ${events[i].wins}/${events[i].n}</title></circle>`).join('');
+ });
+ return `<svg viewBox="0 0 332 99" class="graph" role="img" aria-label="周期评估通关率"><g fill="#537065" font-size="10">
+ ${[0,50,100].map(v=>`<text x="0" y="${80-.67*v}">${v}%</text><path d="M34 ${77-.67*v}H326" stroke="#dfe8e2"/>`).join('')}
+ <text x="34" y="94">0</text><text x="326" y="94" text-anchor="end">${fmt(d.total/10000)} 万步</text></g>${lines.join('')}</svg>`;
+}
+function card(d,offline){
+ const run=d.status==='运行中',stale=!offline&&(run||d.status==='排队中')&&Date.now()/1000-d.time>90;
+ const rows=d.evaluations,dev=rows.filter(e=>e.label.startsWith('dev_')),last=dev[dev.length-1];
+ const get=name=>rows.find(e=>e.label===name),ppo=d.name.includes('ppo'),world=d.name.includes('gate2a')?'1-2':'1-1';
+ const prefix='./'+encodeURIComponent(d.name)+'/';
+ const score=e=>e?`<a class="score ${e.wins?'':'bad'}" title="${safe(e.label)} · 超时 ${e.timeout}，死亡 ${e.death}" href="${prefix+encodeURIComponent(e.video)}">${e.wins}/${e.n}</a>`:'—';
+ const line=(label,e,s)=>`<tr><td>${label}</td><td>${score(e)}</td>${ppo?'<td>'+score(s)+'</td>':''}</tr>`;
+ let scores=last?line('最近 · '+fmt(last.step/10000)+' 万步',last,get(last.label.replace('dev_','sample_'))):'';
+ for(const key of ['best','last'])if(get(key))scores+=line(key==='best'?'最佳权重':'末次权重',get(key),get(key+'_sample'));
+ const final=get('last')||last;
+ const hint=final?.clips?.filter(c=>c.hint==='roof_or_warp_review').length;
+ const review=d.recheck;
+ const peak=rows.filter(e=>e.label.startsWith('sample_')&&e.wins>0).sort((a,b)=>b.wins-a.wins)[0];
+ return `<section><div class="row"><div class="phase">${safe(d.phase.split(' · ')[0].toUpperCase())}　/　${world}</div>
+ <em class="${stale||d.status==='异常'?'warn':run?'run':''}">${run&&!stale?'<i></i>':''}${stale?'超过 90 秒未更新':safe(d.status)}</em></div>
+ <h2>${ppo?'PPO':'Rainbow-Lite DQN'}</h2>
+ <div class="row"><span class="pct">${(100*d.step/d.total).toFixed(1)}%</span><small>${fmt(d.step)} / ${fmt(d.total)} 步</small></div>
+ <progress value="${d.step}" max="${d.total}"></progress>
+ <div class="speed"><div><small>纯训练速度</small><b>${d.speed?fmt(d.speed):'—'}</b></div><div><small>含评估均速</small><b>${d.elapsed&&d.step?fmt(d.step/d.elapsed):'—'}</b></div></div>
+ <div class="well"><b>${stale?'请检查进程':run?estimated(d):d.status==='已完成'?'总耗时 '+duration(d.elapsed):safe(d.status)}</b>
+ <div>${run||d.status!=='已完成'?safe(d.note):'训练触旗 '+fmt(d.train_flags)+' 次'}</div><small>${clock(d.time)} 更新 · ${fmt(d.updates||0)} 次参数更新</small></div>
+ <div class="metrics">${safe(d.metrics)}</div><hr>
+ <div class="key"><span>确定性</span>${ppo?'<span>随机采样</span>':''}<small>周期通关率</small></div>${graph(d)}
+ <table><thead><tr><th>独立评估</th><th>确定性</th>${ppo?'<th>随机采样</th>':''}</tr></thead><tbody>${scores||'<tr><td>等待评估</td></tr>'}</tbody></table>
+ ${hint?`<div class="callout warn">确定性评估中 ${hint}/${final.n} 局疑似屋顶卡墙。${peak?'采样峰值 '+fmt(peak.step/10000)+' 万步 '+score(peak):''}</div>`:''}
+ ${review?`<p class="muted">新种子补测 · ${fmt(review.step/10000)} 万步采样 <a href="./exp_recheck_2a_1m_seed0/${encodeURIComponent(review.video)}">${review.wins}/${review.n}</a>，单独统计</p>`:''}
+ <nav><a href="${prefix}live.html">曲线与录像 →</a><a href="${prefix}progress.json">进度数据</a></nav></section>`;
+}
+const cache=new Map();
+let busy=false;
+async function refresh(force=false){
+ if(busy)return;busy=true;
+ const offline=location.protocol==='file:';
+ try{
+  if(offline&&!snapshot){statusLine.textContent='本地简报 · 联网看板每 5 秒刷新';return}
+  const results=await Promise.allSettled(names.map(async(name,i)=>{
+   if(offline)return snapshot[i];
+   if(!force&&cache.get(name)?.status==='已完成')return cache.get(name);
+   const r=await fetch('./'+name+'/progress.json',{cache:'no-store'});
+   if(!r.ok)throw Error(r.status);
+   const data=await r.json();
+   if(name==='exp_gate2a_ppo_seed0'){
+    try{
+     const check=await fetch('./exp_recheck_2a_1m_seed0/progress.json',{cache:'no-store'});
+     if(check.ok){
+      const extra=await check.json();
+      if(extra.status==='已完成')data.recheck=extra.evaluation;
+     }
+    }catch{}
+   }
+   return data;
+  }));
+  results.forEach((r,i)=>{if(r.status==='fulfilled')cache.set(names[i],r.value)});
+  const failures=results.filter(r=>r.status==='rejected').length;
+  if(cache.size)cards.innerHTML=names.filter(n=>cache.has(n)).map(n=>card(cache.get(n),offline)).join('');
+  statusLine.textContent=failures?'有 '+failures+' 组暂时无法更新':offline?'保存时的快照':'每 5 秒刷新 · '+clock(Date.now()/1000);
+ }finally{busy=false}
+}
+document.getElementById('reload').onclick=()=>location.protocol==='file:'?location.reload():refresh(true);
+refresh();if(location.protocol!=='file:')setInterval(refresh,5000);
+</script></html>

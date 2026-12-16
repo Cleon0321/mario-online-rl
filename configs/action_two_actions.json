@@ -1,0 +1,57 @@
+{
+  "method": "online_one_step_DQN",
+  "env_id": "SuperMarioBros-1-1-v0",
+  "actions": [
+    [
+      "right"
+    ],
+    [
+      "right",
+      "A"
+    ]
+  ],
+  "frame_skip": 4,
+  "stack_size": 4,
+  "reward_scale": 10.0,
+  "reset_noops": 30,
+  "max_episode_steps": 6000,
+  "total_steps": 250000,
+  "wall_hours": 12,
+  "replay_capacity": 100000,
+  "learning_starts": 10000,
+  "batch_size": 32,
+  "train_every": 4,
+  "learning_rate": 0.0001,
+  "gamma": 0.99,
+  "grad_clip": 10.0,
+  "target_update_steps": 10000,
+  "epsilon_start": 1.0,
+  "epsilon_end": 0.05,
+  "epsilon_decay_steps": 500000,
+  "eval_every": 50000,
+  "checkpoint_every": 50000,
+  "eval_seeds": [
+    10000,
+    10001,
+    10002,
+    10003,
+    10004
+  ],
+  "final_eval_seeds": [
+    40000,
+    40001,
+    40002,
+    40003,
+    40004,
+    40005,
+    40006,
+    40007,
+    40008,
+    40009
+  ],
+  "log_every": 1000,
+  "torch_threads": 2,
+  "eval_episodes_per_seed": 3,
+  "evaluate_at_budget": true,
+  "final_eval_min_steps": 1000000
+}

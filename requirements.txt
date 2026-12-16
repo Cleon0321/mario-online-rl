@@ -1,0 +1,13 @@
+# Python 3.8 on Linux x86_64. Install a compatible CUDA PyTorch wheel separately.
+numpy==1.23.5
+gym==0.25.1
+nes-py==8.2.1
+gym-super-mario-bros==7.4.0
+opencv-python-headless==4.6.0.66
+imageio==2.35.1
+imageio-ffmpeg==0.5.1
+pillow==10.4.0
+tensorboard==2.10.1
+protobuf==3.19.6
+pytest==7.4.4
+setuptools==75.3.0
