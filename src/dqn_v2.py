@@ -5,12 +5,47 @@ from torch import nn
 from .ppo import encoder
 
 
+class NoisyLinear(nn.Linear):
+    """Learnable mean and scale with factorized Gaussian parameter noise."""
+    def __init__(self,inputs,outputs,sigma_init):
+        super().__init__(inputs,outputs)
+        if not np.isfinite(sigma_init) or sigma_init<=0:
+            raise ValueError('noisy sigma_init must be positive')
+        self.weight_sigma=nn.Parameter(torch.full_like(self.weight,sigma_init/inputs**.5))
+        self.bias_sigma=nn.Parameter(torch.full_like(self.bias,sigma_init/outputs**.5))
+        # The draws are temporary exploration state. They never enter checkpoint hashes.
+        self.register_buffer('dw',torch.empty_like(self.weight),persistent=False)
+        self.register_buffer('db',torch.empty_like(self.bias),persistent=False)
+        self.reset_noise()
+
+    @torch.no_grad()
+    def reset_noise(self):
+        normal=self.weight.new_empty(self.in_features+self.out_features).normal_()
+        x,y=(normal.sign()*normal.abs().sqrt()).split([self.in_features,self.out_features])
+        self.dw.copy_(torch.outer(y,x))
+        self.db.copy_(y)
+
+    def forward(self,x):
+        if not self.training:
+            return super().forward(x)
+        return nn.functional.linear(x,self.weight+self.weight_sigma*self.dw,
+                                     self.bias+self.bias_sigma*self.db)
+
+
 class Dueling(nn.Module):
-    def __init__(self,channels,n):
+    def __init__(self,channels,n,sigma_init=None):
         super().__init__()
         self.body=encoder(channels)
-        self.value=nn.Linear(512,1)
-        self.adv=nn.Linear(512,n)
+        self.noisy=sigma_init is not None
+        def head(outputs):
+            return NoisyLinear(512,outputs,sigma_init) if self.noisy else nn.Linear(512,outputs)
+        self.value=head(1)
+        self.adv=head(n)
+
+    def reset_noise(self):
+        if self.noisy:
+            self.value.reset_noise()
+            self.adv.reset_noise()
 
     def forward(self,x):
         z=self.body(x.float()/255.)
@@ -148,6 +183,13 @@ class ParallelReplay:
 
 def learn(model,target,opt,batch,cfg):
     obs,a,r,next_obs,discount=batch
+    if cfg.get('noisy_net'):
+        # One online draw for both Q(s,a) and next-action selection, independent
+        # target draw for Double DQN. Evaluation uses means only.
+        if not (model.noisy and target.noisy and model.training and target.training):
+            raise ValueError('NoisyNet training needs two noise-enabled networks')
+        model.reset_noise()
+        target.reset_noise()
     q=model(obs).gather(1,a[:,None]).squeeze(1)
     with torch.no_grad():
         choice=model(next_obs).argmax(1)

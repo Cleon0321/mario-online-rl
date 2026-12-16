@@ -1,4 +1,4 @@
-# Python 3.8 on Linux x86_64. Install a compatible CUDA PyTorch wheel separately.
+# Linux x86_64. Python 3.8 legacy or 3.9–3.11. Install CUDA PyTorch separately.
 numpy==1.23.5
 gym==0.25.1
 nes-py==8.2.1

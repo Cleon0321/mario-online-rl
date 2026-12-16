@@ -183,7 +183,8 @@ def compare(rows, ref):
 def read_model(folder, step):
     ckpt = torch.load(str(folder/('policy_%09d.pt'%step)),map_location='cpu')
     cfg = ckpt['config']
-    net = Policy(cfg['stack_size'],ppo_action_count(cfg)) if cfg['algorithm']=='ppo' else Dueling(cfg['stack_size'],len(cfg['actions']))
+    net = (Policy(cfg['stack_size'],ppo_action_count(cfg)) if cfg['algorithm']=='ppo'
+           else Dueling(cfg['stack_size'],len(cfg['actions']),cfg.get('sigma_init') if cfg.get('noisy_net') else None))
     net.load_state_dict(ckpt['model'])
     assert model_hash(net)==ckpt['model_hash'] and step==ckpt['step']
     return net.eval(),cfg

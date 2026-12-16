@@ -1,5 +1,7 @@
 # 1-2 PPO 四组复现实验
 
+1-2 DQN 请按 [Gate 2B 部署指南](GATE2B.md) 运行。
+
 在仓库根目录运行。原实验使用 Linux x86_64、Python 3.8.20、PyTorch 1.10.0+cu113、A100。训练从随机初始化开始，16 个训练环境在 CPU 上收集数据，GPU 更新参数。确定性评估使用 15 个并行环境，随机采样评估为串行。显卡空闲时也要留意 CPU 配额和共享内存。上一轮四组结果约占 520 MiB。
 
 ## 登录与取代码
@@ -57,7 +59,7 @@ python start.py smoke
 | 复跑 Gate 1B，使用优化回放 | `python scripts/run_fast.py 1b repeat_1b` | `runs/exp_repeat_1b_seed0/` |
 | 复跑原 Gate 2A | `python scripts/run_fast.py 2a repeat_2a` | `runs/exp_repeat_2a_seed0/` |
 
-单组 trial 保持 200 万步和相同评估种子，没有六小时时限。需要做重复实验时给出新的训练种子。整组 train 只用于种子 0，保留 90 秒收尾时间。完整队列或单组同名目录已存在时会拒绝覆盖。再次跑同组同种子请使用新的克隆目录。Gate 系列通过 run_fast 单独运行，不等待旧机器上的前置文件。Gate 1B 使用 4 环境优化路径，与存档的正式 CPU 回放版本分开看待。原评审 Gate 2B 暂无可运行入口。
+单组 trial 保持 200 万步和相同评估种子，没有六小时时限。需要做重复实验时给出新的训练种子。整组 train 只用于种子 0，保留 90 秒收尾时间。完整队列或单组同名目录已存在时会拒绝覆盖。再次跑同组同种子请使用新的克隆目录。Gate 系列通过 run_fast 单独运行，不等待旧机器上的前置文件。Gate 1B 使用 4 环境优化路径，与存档的正式 CPU 回放版本分开看待。Gate 2B 有独立启动入口。
 
 在已激活环境的终端执行直接脚本前，设置 `export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1`。start.py 会自动设置。长任务可以在 tmux 内先激活环境，再执行表中选定的命令，或提交给所在集群的调度器。检查 `runs/exp_plan_a/queue.json`、各组日志和每个实验的 `completion.json`。预算不足或中途停止时单独标记。新版 PPO 入口仅支持从零启动，不自动续训。
 

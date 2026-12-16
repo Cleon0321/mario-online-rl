@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate 2B · 1-2 训练监控</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#142b34;--muted:#536870;--line:#dbe3e6;--green:#006f61;--accent:#ba4c19}
+body{margin:0;background:#f2f5f5;color:var(--ink);font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1140px;margin:auto;padding:24px}header,.row,nav{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header{padding-bottom:17px;border-bottom:1px solid #cdd9db}header b,.tag{font:700 14px ui-monospace,monospace;letter-spacing:.06em}
+header b:before{content:"";display:inline-block;width:11px;height:11px;background:#008370;margin-right:9px;box-shadow:4px -4px #b6ded4}
+h1{font-size:clamp(25px,4vw,34px);margin:20px 0 3px;letter-spacing:-.03em}h2{font-size:18px;margin:0}
+p,small,.hint{color:var(--muted);margin:4px 0}small,.hint{font-size:13px}
+a{color:var(--green);text-underline-offset:4px}button,select{border:1px solid #cfdbdf;color:var(--ink);cursor:pointer;background:white;padding:7px 12px;border-radius:7px;font:inherit;font-size:14px}
+button[aria-pressed=true]{background:#143942;color:white;border-color:#143942}button:disabled{opacity:.48;cursor:default}button:hover:not(:disabled),select:hover{border-color:#01826d}nav{margin:18px 0 12px}nav>div{display:flex;gap:5px}
+article,section{background:white;border-radius:14px;border:1px solid var(--line);padding:18px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}.charts{grid-template-columns:repeat(2,1fr)}
+.hero{background:#113744;color:white;padding:22px 24px}.hero p,.hero small{color:#bed3d7}.hero b{font-size:20px}.hero strong{font-size:36px;letter-spacing:-1px}.hero span{font-size:14px}.hero .row{gap:9px}
+.track{height:9px;background:#335865;border-radius:8px;margin:12px 0 16px;overflow:hidden}.track div{background:#76dfc5;height:100%;width:0;transition:width .25s}
+#state{border:1px solid #86b7b2;padding:3px 10px;border-radius:20px;color:#a7f3d6}#state.warn{color:#ffd3ac;border-color:#e39762}
+article strong{font-size:27px;display:block;margin:3px 0 2px;line-height:1.35}article small{display:block}
+.good{color:var(--green)}.warn{color:var(--accent)}.plot{height:145px;position:relative;margin:10px 0 0;display:grid;place-items:center;color:var(--muted);font-size:13px}
+svg{width:100%;height:145px;display:block}.scroll{overflow:auto;margin:10px -3px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+th,td{text-align:right;padding:9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}td:first-child,th:first-child{text-align:left}
+td:nth-child(3){color:var(--green);font-weight:bold}.blank{text-align:center!important;color:var(--muted);padding:18px}footer{margin:16px 0;font-size:13px;color:var(--muted)}
+#issue{color:#90370e;background:#fff1e4;padding:10px 14px;border-radius:8px;margin-top:10px;overflow-wrap:anywhere}
+@media(max-width:760px){main{padding:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.charts{grid-template-columns:1fr}article,section,.hero{padding:13px}.hero strong{font-size:29px}.hero b{font-size:16px}article strong{font-size:23px}h1{margin-top:14px}nav button{font-size:13px;padding:7px 10px}header{gap:6px}header b{font-size:12px}nav{gap:9px}}
+</style>
+<main>
+<header><b>ONLINE RL　 /　 GATE 2B</b><div class="row"><small id="sync">正在连接</small><button id="reload">刷新</button></div></header>
+<h1>1-2　NoisyNet DQN</h1>
+<p>7 动作　·　训练触旗奖励 +100　·　3-step Double DQN　·　训练种子 0</p>
+<nav><div><button id="formal" aria-pressed="true">正式训练</button><button id="smoke" aria-pressed="false">GPU 短测</button></div>
+<span class="hint" id="device"></span></nav>
+<div id="issue" hidden></div>
+<section class="hero">
+ <div class="row"><span id="stage" class="tag">训练进度</span><span id="state">等待数据</span></div>
+ <div class="row"><strong id="pct">—</strong><b id="steps">—</b></div>
+ <div class="track"><div id="bar"></div></div>
+ <div class="row"><span id="note"></span><small id="eta"></small></div>
+</section>
+<div class="grid">
+ <article><small>训练速度 · 步/秒</small><strong id="speed">—</strong><small id="elapsed"></small></article>
+ <article><small>训练触旗 · 次</small><strong id="flags">—</strong><small id="first"></small></article>
+ <article><small>最近独立评估</small><strong class="good" id="wins">—</strong><small id="evallabel"></small></article>
+ <article><small>显存分配 · GiB</small><strong id="memory">—</strong><small id="buffer"></small></article>
+</div>
+<div class="grid charts">
+ <article><div class="row"><h2>平均 Q 值</h2><b id="q">—</b></div><div class="plot" id="qplot"></div><small>最近训练窗口　·　横轴为决策步</small></article>
+ <article><div class="row"><h2>TD 损失</h2><b id="loss">—</b></div><div class="plot" id="lplot"></div><small id="updates">等待首次参数更新</small></article>
+</div>
+<section>
+ <div class="row"><h2>独立评估与回放</h2><small id="protocol"></small></div>
+ <div class="scroll"><table><thead><tr><th>权重</th><th>步数</th><th>正常触旗</th><th>平均回报</th><th>最远 x 均值</th><th>死亡</th><th>超时</th><th>卡墙候选</th><th>向左</th><th>空操作</th><th>录像</th></tr></thead><tbody id="evalrows"></tbody></table></div>
+ <p id="reference"></p>
+ <small>评估关闭噪声、奖励加成和停滞早停。屋顶卡墙按轨迹筛查，需回看录像。跨世界事件不计正常触旗。</small>
+</section>
+<footer class="row"><span id="stamp"></span><div class="row" id="links"></div></footer>
+</main>
+<script>
+const frozen=/*SNAPSHOT*/null;
+const el=id=>document.getElementById(id), set=(id,t)=>el(id).textContent=t;
+let snapshot=null, selection=null, tableKey='', busy=false;
+const num=(v,dec=0)=>Number.isFinite(v)?v.toLocaleString('zh-CN',{minimumFractionDigits:dec,maximumFractionDigits:dec}):'—';
+const duration=v=>!Number.isFinite(v)?'待估计':v<60?Math.floor(v)+' 秒':(v>=3600?Math.floor(v/3600)+' 时 ':'')+Math.floor(v/60)%60+' 分';
+const relative=v=>v>=10000?num(v/10000,1)+'万':num(v);
+function chart(id,data,key,color){
+ const box=el(id), p=data.filter(r=>Number.isFinite(r[key]));
+ if(p.length<2){box.textContent='等待更多训练数据';return}
+ const values=p.map(r=>r[key]),lo=Math.min(...values),hi=Math.max(...values),diff=Math.max(hi-lo,1e-8);
+ const left=p[0].step,right=p[p.length-1].step;
+ const points=p.map(r=>[58+394*(r.step-left)/Math.max(right-left,1),hi===lo?62:110-94*(r[key]-lo)/diff]);
+ const path=points.map(x=>x.join(',')).join(' ');
+ const decimals=key==='q_mean'?2:4;
+ let ticks='';
+ for(const t of [0,.5,1])ticks+='<path d="M58 '+(16+94*t)+'H452" stroke="#dce5e8" stroke-dasharray="4 3"/><text x="50" y="'+(20+94*t)+'" text-anchor="end">'+num(hi-(hi-lo)*t,decimals)+'</text>';
+ box.innerHTML='<svg viewBox="0 0 464 145" role="img" aria-label="'+key+'"><g fill="#567078" font-size="12">'+ticks+
+ '<text x="58" y="136">'+relative(left)+'</text><text x="452" y="136" text-anchor="end">'+relative(right)+'</text></g>'+
+ '<polygon points="58,110 '+path+' 452,110" fill="'+color+'" opacity=".07"/><polyline points="'+path+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/></svg>';
+}
+function link(dest,text){
+ const a=document.createElement('a');a.textContent=text;a.href=dest;a.target='_blank';a.rel='noopener';return a;
+}
+function table(d,mode){
+ const rows=d?.evaluations||[], key=mode+'-'+d?.name+'-'+rows.length;
+ if(key===tableKey)return;
+ tableKey=key;
+ const body=el('evalrows');body.replaceChildren();
+ if(!rows.length){const cell=body.insertRow().insertCell();cell.colSpan=11;cell.className='blank';cell.textContent=mode==='smoke'?'短测结束后显示回放':'每 20 万步评估一次，当前尚无成绩';}
+ for(const r of [...rows].reverse()){
+  const tr=body.insertRow();
+  const name=({best:'最佳',last:'末次'})[r.label]||'开发集';
+  [name,num(r.step),r.wins+'/'+r.n,num(r.raw,1),num(r.x,1),r.death,r.timeout,r.wall??'—',num(r.action_dist.left*100,1)+'%',num(r.action_dist.NOOP*100,1)+'%'].forEach(x=>tr.insertCell().textContent=x);
+  const td=tr.insertCell(), select=document.createElement('select');
+  select.setAttribute('aria-label',r.label+' 回放');
+  select.add(new Option('选择录像',''));
+  for(const [i,c] of (r.clips||[]).entries()){
+   if(!/^[\w]+\.mp4$/.test(c.video)) continue;
+   const hint=({flag_get:'触旗',death:'死亡',roof_or_warp_review:'屋顶待核',game_timeout:'超时',stall_review:'停滞',decision_time_limit:'短测到限'})[c.hint]||c.hint;
+   select.add(new Option((i+1)+' · '+hint+' · x '+c.x,c.video));
+  }
+  select.onchange=()=>{if(select.value){window.open(d.name+'/'+select.value,'_blank','noopener');select.value='';}};
+  td.append(select);
+ }
+}
+function render(){
+ const mode=selection||(snapshot.formal?'formal':snapshot.smoke?'smoke':'formal'), test=mode==='smoke',d=snapshot[mode];
+ for(const key of ['formal','smoke'])el(key).setAttribute('aria-pressed',String(key===mode));
+ const total=d?.total||(test?15000:2000000),step=d?.step||0;
+ const stale=d?.status==='运行中' && snapshot.time-d.time>90;
+ const state=stale?'超过 90 秒未更新':d?.status||'等待启动';
+ const row=d?.latest||{},e=d?.evaluations?.slice(-1)[0];
+ set('stage',test?'GPU 短测 · 与正式结果分开':'正式训练 · 1-2');
+ set('device',d?.device||'等待 GPU 初始化');
+ set('state',state);el('state').className=stale||state==='异常'?'warn':'';
+ set('pct',num(100*step/total,2)+'%');el('bar').style.width=100*step/total+'%';
+ set('steps',num(step)+' / '+num(total)+' 步');
+ set('note',d?.note||(test?'在服务器执行 bash gate2b.sh smoke':'在服务器执行 bash gate2b.sh train'));
+ set('eta',d?.status==='运行中'&&!stale&&d.updates&&step<total?'纯训练预计剩余 '+duration(d.eta):'');
+ set('speed',d?.updates?num(d.speed,1):'—');set('elapsed',d?'已用 '+duration(d.elapsed):'每 5 秒检查进度');
+ set('flags',num(d?.train_flags));set('first',d?.first_flag?'首次在 '+num(d.first_flag)+' 步':'仅统计训练回合');
+ set('wins',e?e.wins+' / '+e.n:'—');set('evallabel',e?((e.label==='best'?'最佳':e.label==='last'?'末次':'开发集')+' · '+num(e.step)+' 步'):'等待独立评估');
+ set('memory',num(d?.gpu_mib/1024,2));set('buffer',d?.replay_bytes?'回放共 '+num(d.replay_bytes/2**30,2)+' GiB':'仅统计本进程');
+ set('q',num(row.q_mean,3));set('loss',num(row.td_loss,4));
+ set('updates',d?.updates?num(d.updates)+' 次更新 · 噪声尺度 '+num(row.sigma_abs,4):'预填 10,000 步后开始更新');
+ chart('qplot',d?.history||[],'q_mean','#007567');chart('lplot',d?.history||[],'td_loss','#c45623');
+ table(d,mode);
+ set('protocol',test?'2 局 / 次 · 单局最多 96 步':'开发集 15 局 · 最佳与末次各 30 局');
+ set('reference',test?'短测只验证训练、存盘、评估与录像流程，不作为通关结论。':'同预算参照 · PPO A0 末次确定性正常触旗 0/30，历史平均最远 x 为 3,054.1。');
+ set('stamp',d?'数据时间 '+new Date(d.time*1000).toLocaleString('zh-CN',{hour12:false})+' · PID '+d.pid:'等待运行记录');
+ const links=el('links');links.replaceChildren();
+ if(d)links.append(link(d.name+'/live.html','更多曲线'),link(d.name+'/progress.json','进度数据'));
+}
+async function refresh(){
+ if(busy)return;busy=true;
+ try{
+  if(frozen)snapshot=frozen;
+  else{
+   const res=await fetch('gate2b.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+   if(!res.ok)throw new Error(res.status);
+   snapshot=await res.json();
+  }
+  render();el('issue').hidden=true;set('sync',frozen?'离线快照 · 不会刷新':'每 5 秒刷新 · 已连接');
+ }catch(err){
+  set('sync','连接中断');el('issue').hidden=false;set('issue','未能读取新数据，保留上次结果。请检查 SSH 端口转发及监控服务。');
+ }finally{busy=false}
+}
+for(const key of ['formal','smoke'])el(key).onclick=()=>{selection=key;if(snapshot)render()};
+el('reload').onclick=refresh;el('reload').hidden=!!frozen;refresh();if(!frozen)setInterval(refresh,5000);
+</script></html>

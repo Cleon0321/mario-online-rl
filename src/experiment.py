@@ -92,7 +92,9 @@ class Run:
             if isinstance(value,(int,float)):
                 self.tb.add_scalar('train/'+key,value,self.step)
         self.tb.add_scalar('speed/decisions_per_second',speed,self.step)
-        self.beat('在线采样与参数更新' if self.updates else '在线随机预填经验池',force=True,speed=speed,metrics=metrics)
+        if self.cfg.get('noisy_net'):
+            self.live.data.update(latest=row)
+        self.beat('在线采样与参数更新' if self.updates else '在线预填经验池',force=True,speed=speed,metrics=metrics)
         print(dump(row),flush=True)
 
     def checkpoint(self,model,opt):

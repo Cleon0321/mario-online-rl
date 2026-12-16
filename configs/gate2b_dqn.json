@@ -1,0 +1,74 @@
+{
+  "env_id": "SuperMarioBros-1-2-v0",
+  "seed": 0,
+  "stack_size": 4,
+  "frame_skip": 4,
+  "max_pool": false,
+  "reset_noops": 30,
+  "stall_steps": 200,
+  "reward_scale": 50,
+  "flag_bonus_raw": 100,
+  "extra_death_penalty_raw": -50,
+  "max_episode_steps": 6000,
+  "gamma": 0.99,
+  "dev_n": 15,
+  "test_n": 30,
+  "icm": false,
+  "end_note": "Gate 2B 完成 · 200 万步与独立终测结束",
+  "algorithm": "dqn",
+  "tag": "gate2b_dqn",
+  "phase": "Gate 2B · 1-2 · NoisyNet DQN",
+  "actions": [
+    [
+      "NOOP"
+    ],
+    [
+      "right"
+    ],
+    [
+      "right",
+      "A"
+    ],
+    [
+      "right",
+      "B"
+    ],
+    [
+      "right",
+      "A",
+      "B"
+    ],
+    [
+      "A"
+    ],
+    [
+      "left"
+    ]
+  ],
+  "replay_capacity": 400000,
+  "n_step": 3,
+  "learning_starts": 10000,
+  "train_every": 4,
+  "lr": 0.0001,
+  "adam_eps": 0.00015,
+  "tau": 0.005,
+  "grad_clip": 10,
+  "batch_size": 64,
+  "total_steps": 2000000,
+  "eval_every": 200000,
+  "sample_eval": false,
+  "num_envs": 4,
+  "noisy_net": true,
+  "sigma_init": 0.5,
+  "eval_workers": 15,
+  "record_all": true,
+  "isolated": true,
+  "save_periodic": true,
+  "test_seed0": 40000,
+  "track_level": [
+    1,
+    2
+  ],
+  "resident_replay": true,
+  "overlap_steps": true
+}

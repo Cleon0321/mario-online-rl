@@ -11,7 +11,10 @@ def test_checkpoint_roundtrip(tmp_path):
     state = {'replay': np.arange(256, dtype=np.uint8), 'weights': torch.arange(4),
              'rng': np.random.default_rng(3).bit_generator.state}
     atomic_save(path, state)
-    restored = torch.load(str(path), map_location='cpu')
+    # This trusted, local test fixture includes a NumPy replay array.
+    import inspect
+    opts={'weights_only':False} if 'weights_only' in inspect.signature(torch.load).parameters else {}
+    restored = torch.load(str(path), map_location='cpu',**opts)
     assert np.array_equal(state['replay'], restored['replay'])
     assert torch.equal(state['weights'], restored['weights'])
     assert state['rng'] == restored['rng']

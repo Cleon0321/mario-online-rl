@@ -12,16 +12,27 @@ from urllib.parse import urlsplit
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from src.live import RUNS, summary, atomic, dump
 from src.paired_monitor import dashboard
+from src.gate2b_monitor import page as gate_page, snapshot as gate_snapshot
 
 
 class Viewer(BaseHTTPRequestHandler):
     def do_GET(self):
         name=urlsplit(self.path).path.lstrip('/') or 'live.html'
+        if name in ('gate2b.html','gate2b.json'):
+            is_json=name.endswith('.json')
+            content=(dump(gate_snapshot()) if is_json else gate_page()).encode()
+            self.send_response(200)
+            self.send_header('Content-Type',('application/json' if is_json else 'text/html')+'; charset=utf-8')
+            self.send_header('Content-Length',str(len(content)))
+            self.send_header('Cache-Control','no-store')
+            self.end_headers()
+            self.wfile.write(content)
+            return
         if not re.fullmatch(r'live\.html|exp_[a-zA-Z0-9_]+/(live\.html|progress\.json|events\.jsonl|[a-zA-Z0-9_]+\.mp4)',name):
             return self.send_error(404)
         dest=(RUNS/name).resolve()
         if name=='live.html' and not dest.is_file():
-            links=[]
+            links=['<li><a href="gate2b.html">Gate 2B · NoisyNet DQN 专用看板</a></li>']
             for path in sorted(RUNS.glob('exp_*/live.html')):
                 folder=path.parent.name
                 if re.fullmatch(r'exp_[A-Za-z0-9_]+',folder):

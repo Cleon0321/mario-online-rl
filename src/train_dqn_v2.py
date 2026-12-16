@@ -1,4 +1,4 @@
-"""Online-only DQN benchmark or training with epsilon exploration."""
+"""Online DQN with either epsilon-greedy exploration or noisy dueling heads."""
 import argparse
 from copy import deepcopy
 import json
@@ -13,9 +13,30 @@ from .resident_replay import ResidentReplay
 from .vector_env import Vector
 
 
+def exploration(cfg):
+    if not cfg.get('noisy_net'):
+        return None
+    if 'epsilon_steps' in cfg or 'epsilon_end' in cfg:
+        raise ValueError('NoisyNet must not use epsilon exploration')
+    if cfg.get('num_envs',1)<=1 or cfg['num_envs']!=cfg['train_every']:
+        raise ValueError('NoisyNet requires one vector step per update')
+    if not isinstance(cfg['actions'],list) or cfg.get('sigma_init',0)<=0:
+        raise ValueError('expected explicit actions and a positive sigma_init')
+    return cfg['sigma_init']
+
+
+@torch.no_grad()
+def noisy_actions(net,obs):
+    # The four actors share one new exploration draw per vector step,
+    # including replay prefill. No random action override.
+    net.reset_noise()
+    return net(torch.as_tensor(obs,device=next(net.parameters()).device)).argmax(1).cpu().numpy()
+
+
 def train(cfg):
     if cfg['algorithm']!='dqn' or cfg['icm']:
         raise ValueError('expected plain DQN exploration')
+    sigma=exploration(cfg)
     job=Run(cfg)
     env=None
     try:
@@ -34,8 +55,8 @@ def train(cfg):
         if n==1:
             env=MarioEnv(cfg,cfg['seed'],training=True)
         n_actions=len(cfg['actions']) if n>1 else len(env.actions)
-        net=Dueling(cfg['stack_size'],n_actions).cuda()
-        target=deepcopy(net).requires_grad_(False).eval()
+        net=Dueling(cfg['stack_size'],n_actions,sigma).cuda()
+        target=deepcopy(net).requires_grad_(False).train(net.noisy)
         opt=torch.optim.Adam(net.parameters(),lr=cfg['lr'],eps=cfg['adam_eps'])
         job.init(net)
         if n>1:
@@ -43,6 +64,10 @@ def train(cfg):
         else:
             replay=Replay(cfg['replay_capacity'],cfg['stack_size'],cfg['n_step'],cfg['gamma'])
             obs=env.reset()
+        if net.noisy:
+            job.live.pulse(device=torch.cuda.get_device_name(),exploration='NoisyNet',
+                           warmup=cfg['learning_starts'],interval=cfg['eval_every'],
+                           replay_capacity=replay.capacity)
         eps=[]
         scores=[]
         warm=cfg['learning_starts']
@@ -51,12 +76,12 @@ def train(cfg):
         next_eval=cfg['eval_every']
         for step in range(n,cfg['total_steps']+1,n):
             update=step>warm and (step-warm)%cfg['train_every']==0
-            epsilon=max(cfg['epsilon_end'],1-(1-cfg['epsilon_end'])*(step-1)/cfg['epsilon_steps'])
+            epsilon=0. if net.noisy else max(cfg['epsilon_end'],1-(1-cfg['epsilon_end'])*(step-1)/cfg['epsilon_steps'])
             if n>1:
                 # Only the last frame is stored. Copy it before workers rewrite shared memory.
                 frames=env.obs[:,-1:].copy()
-                actions=rng.integers(n_actions,size=n)
-                if step>warm:
+                actions=noisy_actions(net,env.obs) if net.noisy else rng.integers(n_actions,size=n)
+                if step>warm and not net.noisy:
                     epsilons=np.maximum(cfg['epsilon_end'],1-(1-cfg['epsilon_end'])*(step-n+np.arange(n))/cfg['epsilon_steps'])
                     greedy=rng.random(n)>=epsilons
                     if greedy.any():
@@ -74,7 +99,11 @@ def train(cfg):
                 replay.finish(r,t,tr,final)
                 job.actions.update(actions.tolist())
                 job.frames+=sum(raw)
-                eps.extend(x for x in ended if x)
+                for offset,e in enumerate(ended,1):
+                    if e:
+                        if cfg.get('track_level'):
+                            e['decision_at']=step-n+offset
+                        eps.append(e)
             else:
                 if step<=warm or rng.random()<epsilon:
                     a=int(rng.integers(n_actions))
@@ -97,7 +126,12 @@ def train(cfg):
             if step%500==0 or step==cfg['total_steps'] or step==warm:
                 torch.cuda.synchronize()
                 dt=time.monotonic()-last
-                stats={'epsilon':1. if step<=warm else epsilon}
+                stats={'epsilon':1. if step<=warm and not net.noisy else epsilon}
+                if net.noisy:
+                    stats['sigma_abs']=net.adv.weight_sigma.detach().abs().mean().item()
+                    job.live.data.update(gpu_mib=round(torch.cuda.memory_allocated()/2**20,1),
+                                         gpu_peak_mib=round(torch.cuda.max_memory_allocated()/2**20,1),
+                                         replay_bytes=replay.memory_bytes())
                 if scores:
                     means=torch.stack(scores).mean(0).tolist()
                     if not np.isfinite(means).all():
@@ -108,6 +142,9 @@ def train(cfg):
                     elapsed+=dt
                 details=('Q %.3f · TD 损失 %.4f · ε %.4f'%(stats['q_mean'],stats['td_loss'],epsilon)
                          if 'q_mean' in stats else '在线随机预填 · 尚未更新参数')
+                if net.noisy:
+                    details=('Q %.3f · TD 损失 %.4f · NoisyNet'%(stats['q_mean'],stats['td_loss'])
+                             if 'q_mean' in stats else 'NoisyNet 探索 · 预填回放池')
                 job.record(eps,stats,dict(seconds=dt),(step-warm)/elapsed if elapsed else step/(time.monotonic()-job.started),details)
                 eps.clear()
                 if step>=next_eval or step==cfg['total_steps']:
@@ -118,7 +155,9 @@ def train(cfg):
         job.complete(net,dict(timed_steps=job.step-warm,timed_updates=job.updates,seconds=elapsed,
                               decisions_per_second=(job.step-warm)/elapsed,
                               replay_capacity=replay.capacity,replay_bytes=replay.memory_bytes(),
-                              resident_replay=resident,overlap_steps=overlap))
+                              resident_replay=resident,overlap_steps=overlap,
+                              replay_gpu_bytes=replay.table.numel()*replay.table.element_size() if resident else 0,
+                              peak_gpu_bytes=torch.cuda.max_memory_allocated()))
     except BaseException as exc:
         job.live.finish('异常',repr(exc))
         raise

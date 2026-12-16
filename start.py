@@ -1,5 +1,6 @@
-"""Run the online PPO experiments on the selected server and GPU."""
+"""Run the online experiments on the selected server and GPU."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -22,14 +23,26 @@ def trial_config(group,seed):
     return cfg
 
 
+def gate2b_config(short=False):
+    cfg=json.loads((ROOT/'configs/gate2b_dqn.json').read_text())
+    if short:
+        cfg.update(tag='check2b_'+str(time.time_ns()),total_steps=15000,eval_every=15000,
+                   dev_n=2,test_n=2,eval_workers=2,max_episode_steps=96,test_seed0=50000,
+                   phase='Gate 2B · GPU 短测',end_note='短测完成 · 不计入正式结果')
+    return cfg
+
+
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('mode',choices=['check','smoke','train','trial','serve'])
+    parser.add_argument('mode',choices=['check','smoke','train','trial','serve','gate2b'])
+    parser.add_argument('--smoke',action='store_true',help='Gate 2B: 15k pipeline check only')
     parser.add_argument('--group',choices=['A0','A1','A2','A3'])
     parser.add_argument('--seed',type=int)
     parser.add_argument('--hours',type=float,help='train only, default 6')
     parser.add_argument('--port',type=int,default=8766)
     args=parser.parse_args()
+    if args.smoke and args.mode!='gate2b':
+        parser.error('--smoke is for gate2b only')
     if args.mode=='trial':
         if args.group is None or args.seed is None:
             parser.error('trial requires --group and --seed')
@@ -45,6 +58,16 @@ def main():
     py=[sys.executable,'-u']
     if args.mode=='serve':
         os.execv(sys.executable,py+['scripts/watch_live.py','--serve',str(args.port)])
+    if args.mode=='gate2b':
+        cfg=gate2b_config(args.smoke)
+        path=RUNS/('exp_%s_seed%d'%(cfg['tag'],cfg['seed']))
+        if path.exists():
+            parser.error('Existing run protected: '+str(path))
+        print('Output:',path,flush=True)
+        # Fork CPU workers only in a fresh process without an initialized CUDA runtime.
+        from src.train_dqn_v2 import train
+        train(cfg)
+        return
     from src.plan_a import configs,verify,smoke
     for name,cfg in configs(int(time.time())+21600):
         print(name,verify(cfg))
