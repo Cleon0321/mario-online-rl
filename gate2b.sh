@@ -18,9 +18,9 @@ fi
 bootstrap() {
   if [[ ! -x "$local_env/bin/python" ]]; then
     local python_cmd
-    for python_cmd in python3.10 python3.11 python3; do
-      if command -v "$python_cmd" >/dev/null && "$python_cmd" -c 'import ensurepip,sys; assert (3,9)<=sys.version_info[:2]<=(3,11)' 2>/dev/null; then
-        "$python_cmd" -m venv "$local_env"
+    for python_cmd in python3.10 python3.11 python3.9 python3; do
+      if command -v "$python_cmd" >/dev/null && "$python_cmd" -c 'import venv,sys; assert (3,9)<=sys.version_info[:2]<=(3,11)' 2>/dev/null; then
+        "$python_cmd" -m venv --without-pip "$local_env"
         break
       fi
     done
@@ -33,6 +33,13 @@ bootstrap() {
     fi
   fi
   py="$local_env/bin/python"
+  if ! "$py" -m pip --version >/dev/null 2>&1; then
+    if "$py" -c 'import ensurepip' 2>/dev/null; then
+      "$py" -m ensurepip
+    else
+      "$py" scripts/seed_pip.py
+    fi
+  fi
   local cuda wheel
   cuda=$(nvidia-smi | sed -n 's/.*CUDA Version: *\([0-9]*\)\.\([0-9]*\).*/\1 \2/p' | head -1)
   read -r major minor <<< "$cuda"
@@ -74,8 +81,8 @@ case "$mode" in
     "$py" -c 'import sys; print(sys.executable)' > "$python_path_file"
     echo '环境检查通过。下一步运行 bash gate2b.sh smoke'
     ;;
-  smoke|train|web|status)
-    if [[ -z "$py" && ( "$mode" == web || "$mode" == status ) ]]; then
+  smoke|train|web|status|multi-plan|multi-train|multi-status)
+    if [[ -z "$py" && ( "$mode" == web || "$mode" == status || "$mode" == multi-plan || "$mode" == multi-status ) ]]; then
       py=python3
     fi
     if [[ -z "$py" ]]; then
@@ -84,5 +91,5 @@ case "$mode" in
     fi
     exec "$py" -B -u scripts/manage_2b.py "$mode"
     ;;
-  *) echo '用法 bash gate2b.sh setup|smoke|train|web|status' >&2; exit 1 ;;
+  *) echo '用法 bash gate2b.sh setup|smoke|train|web|status|multi-plan|multi-train|multi-status' >&2; exit 1 ;;
 esac

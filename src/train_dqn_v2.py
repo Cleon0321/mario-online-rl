@@ -64,8 +64,8 @@ def train(cfg):
         else:
             replay=Replay(cfg['replay_capacity'],cfg['stack_size'],cfg['n_step'],cfg['gamma'])
             obs=env.reset()
-        if net.noisy:
-            job.live.pulse(device=torch.cuda.get_device_name(),exploration='NoisyNet',
+        if net.noisy or resident:
+            job.live.pulse(device=torch.cuda.get_device_name(),exploration='NoisyNet' if net.noisy else 'ε-greedy',
                            warmup=cfg['learning_starts'],interval=cfg['eval_every'],
                            replay_capacity=replay.capacity)
         eps=[]
@@ -129,6 +129,7 @@ def train(cfg):
                 stats={'epsilon':1. if step<=warm and not net.noisy else epsilon}
                 if net.noisy:
                     stats['sigma_abs']=net.adv.weight_sigma.detach().abs().mean().item()
+                if net.noisy or resident:
                     job.live.data.update(gpu_mib=round(torch.cuda.memory_allocated()/2**20,1),
                                          gpu_peak_mib=round(torch.cuda.max_memory_allocated()/2**20,1),
                                          replay_bytes=replay.memory_bytes())

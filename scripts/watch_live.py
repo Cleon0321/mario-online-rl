@@ -13,14 +13,16 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from src.live import RUNS, summary, atomic, dump
 from src.paired_monitor import dashboard
 from src.gate2b_monitor import page as gate_page, snapshot as gate_snapshot
+from src.multi_2b import page as multi_page, snapshot as multi_snapshot
 
 
 class Viewer(BaseHTTPRequestHandler):
     def do_GET(self):
         name=urlsplit(self.path).path.lstrip('/') or 'live.html'
-        if name in ('gate2b.html','gate2b.json'):
+        if name in ('gate2b.html','gate2b.json','multi.html','multi.json'):
             is_json=name.endswith('.json')
-            content=(dump(gate_snapshot()) if is_json else gate_page()).encode()
+            snapshot,page=(multi_snapshot,multi_page) if name.startswith('multi.') else (gate_snapshot,gate_page)
+            content=(dump(snapshot()) if is_json else page()).encode()
             self.send_response(200)
             self.send_header('Content-Type',('application/json' if is_json else 'text/html')+'; charset=utf-8')
             self.send_header('Content-Length',str(len(content)))
@@ -32,7 +34,8 @@ class Viewer(BaseHTTPRequestHandler):
             return self.send_error(404)
         dest=(RUNS/name).resolve()
         if name=='live.html' and not dest.is_file():
-            links=['<li><a href="gate2b.html">Gate 2B · NoisyNet DQN 专用看板</a></li>']
+            links=['<li><a href="multi.html">1-2 · 八卡对照</a></li>',
+                   '<li><a href="gate2b.html">Gate 2B · NoisyNet DQN 专用看板</a></li>']
             for path in sorted(RUNS.glob('exp_*/live.html')):
                 folder=path.parent.name
                 if re.fullmatch(r'exp_[A-Za-z0-9_]+',folder):

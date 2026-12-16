@@ -92,7 +92,7 @@ class Run:
             if isinstance(value,(int,float)):
                 self.tb.add_scalar('train/'+key,value,self.step)
         self.tb.add_scalar('speed/decisions_per_second',speed,self.step)
-        if self.cfg.get('noisy_net'):
+        if self.cfg.get('noisy_net') or self.cfg.get('resident_replay'):
             self.live.data.update(latest=row)
         self.beat('在线采样与参数更新' if self.updates else '在线预填经验池',force=True,speed=speed,metrics=metrics)
         print(dump(row),flush=True)

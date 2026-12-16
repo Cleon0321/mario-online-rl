@@ -13,6 +13,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from src.gate2b_monitor import snapshot, root_id
 from src.live import RUNS
+from scripts import run_multi
 
 PORT=int(os.getenv('MARIO_PORT','8767'))
 URL='http://127.0.0.1:%d/'%PORT
@@ -22,7 +23,7 @@ FORMAL=RUNS/'exp_gate2b_dqn_seed0'
 
 def server_ok():
     try:
-        with build_opener(ProxyHandler({})).open(URL+'gate2b.json',timeout=1) as response:
+        with build_opener(ProxyHandler({})).open(URL+'multi.json',timeout=2) as response:
             return json.load(response).get('root_id')==root_id(RUNS)
     except (OSError,ValueError,AttributeError):
         return False
@@ -50,6 +51,7 @@ def serve():
         if not server_ok():
             raise SystemExit('网页启动失败。请查看 runs/gate2b-web.log，确认端口未被其他项目使用。')
     print('监控页面',URL+'gate2b.html')
+    print('八卡总览',URL+'multi.html')
 
 
 def status():
@@ -83,14 +85,20 @@ def smoke():
             and len(list((RUNS/d['name']).glob('*.mp4')))==6):
         raise SystemExit('短测证据不完整，请检查日志')
     print('短测通过 · 训练段 %.1f 步/秒 · 不计入正式结果'%d['speed'])
-    print('准备正式训练时运行 bash gate2b.sh train')
+    print('正式训练二选一 · 仅 Gate 2B 用 bash gate2b.sh train · 八组对照用 bash gate2b.sh multi-train')
 
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('mode',choices=['web','smoke','train','status'])
+    parser.add_argument('mode',choices=['web','smoke','train','status','multi-plan','multi-train','multi-status'])
     mode=parser.parse_args().mode
     RUNS.mkdir(exist_ok=True)
+    if mode=='multi-plan':
+        return run_multi.plan()
+    if mode=='multi-status':
+        run_multi.status()
+        print('八卡总览',URL+'multi.html' if server_ok() else '未启动，请运行 bash gate2b.sh web')
+        return
     if mode=='status':
         return status()
     with (RUNS/'gate2b-launch.lock').open('a') as lock:
@@ -101,6 +109,21 @@ def main():
         serve()
         if mode=='web':
             return
+        if mode=='multi-train':
+            run_multi.prepare()
+            proc=background(['scripts/run_multi.py'],'multi2b')
+            for _ in range(60):
+                time.sleep(.5)
+                rows=json.loads((run_multi.SESSION/'state.json').read_text())['jobs']
+                if proc.poll() is not None or any(item.get('exit') for item in rows.values()):
+                    raise SystemExit('有任务启动异常，检查 runs/multi2b.log、runs/multi2b/*.log 和 multi-status')
+                if all((RUNS/name/'progress.json').is_file() for name in rows):
+                    print('八组训练已在后台启动 · 每组 200 万步 · 查看 bash gate2b.sh multi-status')
+                    return
+            print('仍有任务正在初始化，请查看 bash gate2b.sh multi-status 和 runs/multi2b/*.log')
+            return
+        if run_multi.SESSION.exists():
+            raise SystemExit('已有八组对照记录，未重复启动。请用 bash gate2b.sh multi-status 查看。')
         if FORMAL.exists():
             raise SystemExit('正式实验目录已存在，未覆盖。请用 bash gate2b.sh status 查看。')
         print('CUDA_VISIBLE_DEVICES =',os.getenv('CUDA_VISIBLE_DEVICES','系统默认，使用第一个可见设备'))

@@ -130,6 +130,7 @@ function render(){
  set('reference',test?'短测只验证训练、存盘、评估与录像流程，不作为通关结论。':'同预算参照 · PPO A0 末次确定性正常触旗 0/30，历史平均最远 x 为 3,054.1。');
  set('stamp',d?'数据时间 '+new Date(d.time*1000).toLocaleString('zh-CN',{hour12:false})+' · PID '+d.pid:'等待运行记录');
  const links=el('links');links.replaceChildren();
+ if(!frozen)links.append(link('multi.html','八卡总览'));
  if(d)links.append(link(d.name+'/live.html','更多曲线'),link(d.name+'/progress.json','进度数据'));
 }
 async function refresh(){

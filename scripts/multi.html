@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1-2 · 八卡训练监控</title>
+<style>
+:root{--ink:#152f36;--soft:#52696e;--line:#d8e3e1;--teal:#007566;--blue:#345daa;--bg:#f2f6f5}
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;background:var(--bg);color:var(--ink)}
+main{max-width:1270px;margin:auto;padding:24px 32px}header,nav,.row,.head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{font-size:13px}header b{letter-spacing:.12em;color:var(--teal)}a{color:var(--teal);text-underline-offset:4px}h1{font-size:clamp(24px,3vw,33px);letter-spacing:-.04em;margin:14px 0 2px}
+p,small,#sync,.sub{color:var(--soft);font-size:13px;margin:0}button{cursor:pointer;font:inherit;color:var(--ink);padding:5px 13px;background:white;border:1px solid var(--line);border-radius:8px}
+.summary{margin:18px 0;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:1px;border-radius:16px;overflow:hidden;background:#3a555a;color:white}
+.summary>div{padding:14px 21px;background:#153b40}.summary strong{display:block;font-size:26px;letter-spacing:-.025em}.summary small{color:#c2dbda}.summary .main{background:#00685f}
+.matrix{display:grid;grid-template-columns:156px repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+.head{font-weight:700;padding:3px 6px;color:var(--soft)}.teal{--accent:var(--teal)}.blue{--accent:var(--blue)}.head b,.gpu{color:var(--accent)}
+section{display:contents}.group{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:15px;background:#e5eeeb;border-radius:13px}
+.group b{font-size:20px}.group small{margin-top:7px}.group span{font-weight:600}
+article{padding:13px 17px;border:1px solid var(--line);border-radius:13px;background:white;min-width:0}
+.gpu{font-weight:700}.badge{font-size:12px;padding:2px 8px;background:var(--bg);color:var(--soft);border-radius:6px}
+.badge.ok{background:#dcf4ea;color:#00664f}.badge.bad,#error{color:#a4351a;background:#ffebe3}
+.progress{height:6px;background:#e8efee;border-radius:8px;overflow:hidden;margin:9px 0}.fill{height:100%;background:var(--accent);border-radius:8px;transition:width .3s}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.nums b{display:block;font-size:18px}.nums div:last-child b{color:var(--accent)}
+summary{cursor:pointer;color:var(--soft);font-size:13px}details p{line-height:1.8;overflow-wrap:anywhere;margin-top:6px}
+footer{padding:18px 0}.foot{margin-top:5px;font-size:12px}.narrow{display:none}#error{padding:10px;margin-top:12px;border-radius:8px}
+@media(max-width:990px){.matrix{grid-template-columns:1fr 1fr}.head{display:none}.group{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;padding:5px 12px}.group small{margin:0 0 0 auto}.group b{font-size:16px}.narrow{display:inline}main{padding:16px}.summary>div{padding:12px}}
+@media(max-width:740px){main{padding:12px}.summary{grid-template-columns:1fr 1fr}.summary strong{font-size:21px}.summary small{font-size:12px}.matrix{grid-template-columns:1fr;gap:7px}.group{margin-top:5px;gap:9px}.group small{font-size:12px}article{padding:12px}.nums b{font-size:16px}nav{gap:8px}#sync{font-size:12px}}
+</style>
+<main>
+<header><b>ONLINE RL　/　1-2</b><nav><a id="single" href="gate2b.html">短测与 Gate 2B</a><span id="sync">连接中</span><button id="reload">刷新</button></nav></header>
+<h1>八卡训练监控</h1>
+<p>每组 200 万决策步　·　训练种子 0　·　按动作与奖励配对，比较两种探索方式</p>
+<div id="error" role="alert" hidden></div>
+<div class="summary">
+ <div class="main"><small>总训练进度</small><strong id="pct">—</strong><small id="steps"></small></div>
+ <div><small>已完成 / 总组数</small><strong id="done">—</strong><small id="active"></small></div>
+ <div><small>训练速度合计</small><strong id="speed">—</strong><small>决策步 / 秒</small></div>
+ <div><small>预计剩余训练时间</small><strong id="eta">—</strong><small>取最慢一组，不含评估</small></div>
+</div>
+<div class="matrix" id="matrix">
+ <div class="head">实验条件</div>
+ <div class="head teal"><b>NoisyNet</b><small>参数噪声</small></div>
+ <div class="head blue"><b>ε-greedy</b><small>随机动作探索</small></div>
+</div>
+<footer>
+<p>开发集每 20 万步测 15 局。最佳、末次分别独立测 30 局，主比较看末次正常触旗数。训练触旗单列。</p>
+<p class="foot">PPO 参照取历史同条件末次确定性结果。8 动作增加单独的下键。卡墙与按下是录像筛查线索，跨世界记录需复核。</p>
+</footer>
+</main>
+<template id="tile">
+ <article>
+  <div class="row"><div><span class="gpu"></span>　<span class="badge"></span></div><b class="pct"></b></div>
+  <div class="progress"><div class="fill"></div></div>
+  <div class="row sub"><span class="count"></span><span class="rate"></span></div>
+  <div class="nums">
+   <div><small>训练触旗</small><b class="flags"></b></div>
+   <div><small>最近开发集</small><b class="dev"></b></div>
+   <div><small>最佳终测</small><b class="best"></b></div>
+   <div><small>末次终测</small><b class="last"></b></div>
+  </div>
+  <div class="row"><details><summary>训练指标与路线</summary><p class="stats"></p><p class="route"></p><p class="note"></p></details>
+  <a class="link" target="_blank" rel="noopener" hidden>曲线与录像 ↗</a></div>
+ </article>
+</template>
+<script>
+const frozen=/*SNAPSHOT*/null, $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v;
+const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('zh-CN',{maximumFractionDigits:d}):'—';
+const duration=s=>!Number.isFinite(s)?'—':s<60?'不足 1 分钟':(s>=3600?Math.floor(s/3600)+' 时 ':'')+Math.floor(s/60)%60+' 分';
+const cards=[];
+function init(rows){
+ for(let i=0;i<4;i++){
+  const r=rows[i], box=document.createElement('section'), group=document.createElement('div');
+  group.className='group';
+  for(const [tag,text] of [['b',r.group],['span',r.actions+' 动作 · +'+r.bonus],['small','PPO 末次 '+[0,0,30,27][i]+'/30']]){
+   const e=document.createElement(tag);e.textContent=text;group.append(e);
+  }
+  box.append(group);
+  for(const j of [i,i+4]){
+   const c=$('tile').content.firstElementChild.cloneNode(true);
+   c.className=j<4?'teal':'blue';cards[j]=c;box.append(c);
+  }
+  $('matrix').append(box);
+ }
+}
+function paint(data){
+ const rows=data.rows;
+ if(!cards.length)init(rows);
+ const sum=(arr,key)=>arr.reduce((v,r)=>v+(r[key]||0),0);
+ const active=rows.filter(r=>r.status==='运行中'), done=rows.filter(r=>r.status==='已完成').length;
+ const warnings=rows.filter(r=>['异常','更新超时'].includes(r.status));
+ const total=sum(rows,'total'), step=sum(rows,'step');
+ put('steps',fmt(step)+' / '+fmt(total)+' 步');put('pct',(100*step/total).toFixed(2)+'%');
+ put('done',done+' / 8');put('active',active.length+' 组运行中 · '+warnings.length+' 组需检查');
+ put('speed',sum(active,'speed')?fmt(sum(active,'speed'),1):'—');
+ put('eta',done===8?'已完成':active.length+done===8&&active.every(r=>r.eta!=null)?(step===total?'终测中':duration(Math.max(...active.map(r=>r.eta)))):'待估计');
+ $('error').hidden=!warnings.length;
+ put('error',warnings.map(r=>r.mode+' '+r.group+' '+r.status+'，查看 runs/multi2b/'+r.name+'.log').join('　'));
+ rows.forEach((r,i)=>{
+  const el=key=>cards[i].querySelector('.'+key), set=(key,v)=>el(key).textContent=v;
+  const gpu=r.gpu==null?'槽位 '+i:'GPU '+(r.gpu.length>12?r.gpu.slice(0,12)+'…':r.gpu);
+  set('gpu',gpu+' · '+r.mode+(i===0?' · 主实验':''));
+  set('badge',r.status);el('badge').className='badge '+(warnings.includes(r)?'bad':['已完成','运行中'].includes(r.status)?'ok':'');
+  set('pct',(100*r.step/r.total).toFixed(1)+'%');el('fill').style.width=(100*r.step/r.total)+'%';
+  set('count',fmt(r.step)+' 步');set('rate',fmt(r.speed,1)+' 步/秒 · '+fmt(r.gpu_mib==null?null:r.gpu_mib/1024,2)+' GiB');
+  set('flags',fmt(r.flags));
+  for(const key of ['dev','best','last']){
+   const v=r.results[key];set(key,v?v.wins+'/'+v.n:'—');
+  }
+  const v=r.results.last||r.results.best||r.results.dev;
+  set('stats','平均 Q '+fmt(r.q,3)+' · TD 损失 '+fmt(r.td,4)+' · 首次训练触旗 '+fmt(r.first)+' 步');
+  set('route',v?'最近评估 '+fmt(v.step)+' 步 · 平均最远 x '+fmt(v.x,1)+' · 超时 '+fmt(v.timeout)+' · 卡墙 '+fmt(v.wall)+' · 管口按下 '+fmt(v.pipe_down)+' · 关卡变化 '+fmt(v.level_changes):'等待独立评估');
+  set('note',(r.note||'等待启动')+(r.updated?' · '+new Date(r.updated*1000).toLocaleTimeString('zh-CN'):''));
+  el('link').hidden=!r.live||!!frozen;
+  if(r.live&&!frozen)el('link').href=r.name+'/live.html';
+ });
+ put('sync',frozen?'离线快照':'5 秒刷新 · '+new Date(data.time*1000).toLocaleTimeString('zh-CN'));
+}
+let busy=false;
+async function refresh(){
+ if(busy)return;
+ busy=true;
+ try{
+  if(frozen){$('single').hidden=true;$('reload').hidden=true;paint(frozen);return}
+  const res=await fetch('multi.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!res.ok)throw Error(res.status);
+  paint(await res.json());
+ }catch(e){put('sync','连接中断');$('error').hidden=false;put('error','当前数据未刷新，请检查 SSH 转发和 bash gate2b.sh web。')}
+ finally{busy=false}
+}
+$('reload').onclick=refresh;refresh();if(!frozen)setInterval(refresh,5000);
+</script>
+</html>
