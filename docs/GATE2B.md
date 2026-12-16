@@ -55,6 +55,14 @@ bash gate2b.sh smoke
 
 此命令先启动看板，然后在前台跑 15,000 步。打开 [Gate 2B 监控](http://127.0.0.1:18767/gate2b.html)，每 5 秒刷新。等待终端显示「短测通过」。短测使用 400,000 容量的回放池，预填 10,000 步后更新 1,250 次，检查权重变化与 6 段回放。单局限制 96 步，成绩不用于比较。
 
+若旧版程序在第 15,000 步出现 `Unsupported operand 149` 和 `pickle protocol 4`，说明读回权重失败。该次短测未通过。新版使用协议 2 保存策略和优化器，仅含大型 NumPy 回放的旧训练存档仍使用协议 4。更新源码后重新运行短测，旧目录保留。无需改动 PyTorch 的加载限制。已解压旧版且仅需修复这一处时，可在项目目录执行下面的命令，保留原来的 MARIO_PORT 设置。
+
+```bash
+sed -i 's/pickle_protocol=4)/pickle_protocol=4 if "replay" in obj else 2)/' src/train.py &&
+grep -F 'pickle_protocol=4 if "replay" in obj else 2' src/train.py &&
+bash gate2b.sh smoke
+```
+
 ## 5　正式启动与检查
 
 ```bash

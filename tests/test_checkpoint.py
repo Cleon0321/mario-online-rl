@@ -1,4 +1,6 @@
 import json
+import inspect
+from zipfile import ZipFile
 from pathlib import Path
 import numpy as np
 import pytest
@@ -12,13 +14,56 @@ def test_checkpoint_roundtrip(tmp_path):
              'rng': np.random.default_rng(3).bit_generator.state}
     atomic_save(path, state)
     # This trusted, local test fixture includes a NumPy replay array.
-    import inspect
+    with ZipFile(path) as archive:
+        data = next(n for n in archive.namelist() if n.endswith('/data.pkl'))
+        assert archive.read(data).startswith(b'\x80\x04')
     opts={'weights_only':False} if 'weights_only' in inspect.signature(torch.load).parameters else {}
     restored = torch.load(str(path), map_location='cpu',**opts)
     assert np.array_equal(state['replay'], restored['replay'])
     assert torch.equal(state['weights'], restored['weights'])
     assert state['rng'] == restored['rng']
     assert not path.with_suffix('.tmp').exists()
+
+
+@pytest.mark.parametrize('slot', [0, 7])
+def test_dqn_dev_best_last_roundtrip(tmp_path, monkeypatch, slot):
+    """Exercise the same checkpoint path as the first Gate 2B evaluation."""
+    from src import experiment
+    from src.dqn import model_hash
+    from src.dqn_v2 import Dueling
+    from src.multi_2b import configurations
+
+    cfg = list(configurations())[slot]
+    monkeypatch.setattr(experiment, 'RUNS', tmp_path)
+    job = experiment.Run(cfg)
+    model = Dueling(cfg['stack_size'], len(cfg['actions']), cfg.get('sigma_init'))
+    job.initial = model_hash(model)
+    observed = []
+
+    def evaluate(net, label, n, seed):
+        observed.append((label, model_hash(net)))
+        return dict(wins=1, raw=100.)
+
+    monkeypatch.setattr(job, 'evaluate', evaluate)
+    try:
+        # The second evaluation ties the first. The first policy must remain best.
+        for i in (1, 2):
+            with torch.no_grad():
+                model.value.bias.add_(1)
+            job.step = i * cfg['eval_every']
+            job.updates = (job.step - cfg['learning_starts']) // cfg['train_every']
+            job.dev(model, None)
+        job.complete(model, dict(decisions_per_second=1.))
+        first, second = observed[0][1], observed[1][1]
+        assert first != second
+        assert observed[2:] == [('best', first), ('last', second)]
+        # Explicitly exercise restricted loading even on versions where it is opt-in.
+        opts = {'weights_only': True} if 'weights_only' in inspect.signature(torch.load).parameters else {}
+        for name, expected in [('best', first), ('last', second), ('policy_000200000', first)]:
+            ckpt = torch.load(str(job.path / (name + '.pt')), map_location='cpu', **opts)
+            assert ckpt['model_hash'] == expected and ckpt['config'] == cfg
+    finally:
+        job.close()
 
 
 def test_failed_save_preserves_last_checkpoint(tmp_path, monkeypatch):

@@ -36,8 +36,9 @@ def event(path, value):
 
 def atomic_save(path, obj):
     path = Path(path); tmp = path.with_suffix('.tmp')
-    # NumPy replay arrays can exceed protocol 2's 4 GiB string limit.
-    torch.save(obj, str(tmp), pickle_protocol=4)
+    # Large NumPy replay arrays need protocol 4. Policy and optimizer files
+    # use protocol 2 so torch.load's weights-only reader can open them.
+    torch.save(obj, str(tmp), pickle_protocol=4 if "replay" in obj else 2)
     os.replace(str(tmp), str(path))
 
 
