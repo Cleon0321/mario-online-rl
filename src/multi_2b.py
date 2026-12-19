@@ -39,11 +39,13 @@ def read(path):
     return json.loads(path.read_text()) if path.is_file() else {}
 
 
-def snapshot(root=RUNS):
+def snapshot(root=RUNS, *, warp=False):
     now = time.time()
-    session = read(root / 'multi2b' / 'state.json')
+    session = read(root / ('warp' if warp else 'multi2b') / 'state.json')
+    if warp:
+        from .warp import configurations as warp_configs, DESIGNS
     rows = []
-    for i, cfg in enumerate(configurations()):
+    for i, cfg in enumerate(warp_configs() if warp else configurations()):
         name = run_name(cfg)
         meta = session.get('jobs', {}).get(name, {})
         folder = root / name
@@ -62,6 +64,8 @@ def snapshot(root=RUNS):
             if key in ('dev', 'best', 'last'):
                 results[key] = {k: item.get(k) for k in
                                 ('step', 'wins', 'n', 'x', 'timeout', 'wall', 'pipe_down', 'level_changes')}
+                if warp:
+                    results[key].update(warps=item['warps'], warp=item['warp'])
         latest = data.get('latest', {})
         rows.append(dict(slot=i, name=name, gpu=meta.get('gpu'), group='A%d' % (i % 4),
                          mode='NoisyNet' if cfg.get('noisy_net') else 'ε-greedy',
@@ -72,9 +76,18 @@ def snapshot(root=RUNS):
                          flags=data.get('train_flags'), first=data.get('first_flag'),
                          q=latest.get('q_mean'), td=latest.get('td_loss'), gpu_mib=data.get('gpu_mib'),
                          results=results, live=(folder / 'live.html').is_file()))
-    return dict(time=now, root_id=root_id(root), rows=rows, started=session.get('started'))
+        if warp:
+            rows[-1].update(group=cfg['warp']['variant'], design=DESIGNS[i % 4],
+                            training=data.get('train_warp', {}), first_warp=data.get('first_warp'))
+    result = dict(time=now, root_id=root_id(root), rows=rows, started=session.get('started'))
+    if warp:
+        checks = sorted(root.glob('exp_checkwarp_*_seed0/progress.json'))
+        check = read(checks[-1]) if checks else {}
+        result.update(study='warp', smoke={k: check.get(k) for k in ('step','total','status','name')})
+    return result
 
 
-def page(frozen=None):
+def page(frozen=None, *, warp=False):
     template = (ROOT / 'scripts/multi.html').read_text()
+    template = template.replace('/*WARP*/false', dump(warp))
     return template.replace('/*SNAPSHOT*/null', dump(frozen).replace('<', r'\u003c'))

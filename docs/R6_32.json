@@ -1,0 +1,1002 @@
+{
+  "id": "R6-factorial-32-v1",
+  "status": "formal",
+  "jobs": [
+    {
+      "id": "D04",
+      "slot": 0,
+      "gpu": 0,
+      "method": "D",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "P08",
+      "slot": 1,
+      "gpu": 0,
+      "method": "P",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "M12",
+      "slot": 2,
+      "gpu": 0,
+      "method": "M",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "E16",
+      "slot": 3,
+      "gpu": 0,
+      "method": "E",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "H04",
+      "slot": 4,
+      "gpu": 1,
+      "method": "H",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "K08",
+      "slot": 5,
+      "gpu": 1,
+      "method": "K",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "E12",
+      "slot": 6,
+      "gpu": 1,
+      "method": "E",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "M16",
+      "slot": 7,
+      "gpu": 1,
+      "method": "M",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "E04",
+      "slot": 8,
+      "gpu": 2,
+      "method": "E",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "M08",
+      "slot": 9,
+      "gpu": 2,
+      "method": "M",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "L12",
+      "slot": 10,
+      "gpu": 2,
+      "method": "L",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "F16",
+      "slot": 11,
+      "gpu": 2,
+      "method": "F",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "L04",
+      "slot": 12,
+      "gpu": 3,
+      "method": "L",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "F08",
+      "slot": 13,
+      "gpu": 3,
+      "method": "F",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "H12",
+      "slot": 14,
+      "gpu": 3,
+      "method": "H",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "K16",
+      "slot": 15,
+      "gpu": 3,
+      "method": "K",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "F04",
+      "slot": 16,
+      "gpu": 4,
+      "method": "F",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "L08",
+      "slot": 17,
+      "gpu": 4,
+      "method": "L",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "D12",
+      "slot": 18,
+      "gpu": 4,
+      "method": "D",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "P16",
+      "slot": 19,
+      "gpu": 4,
+      "method": "P",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "M04",
+      "slot": 20,
+      "gpu": 5,
+      "method": "M",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "E08",
+      "slot": 21,
+      "gpu": 5,
+      "method": "E",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "F12",
+      "slot": 22,
+      "gpu": 5,
+      "method": "F",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "L16",
+      "slot": 23,
+      "gpu": 5,
+      "method": "L",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "K04",
+      "slot": 24,
+      "gpu": 6,
+      "method": "K",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "D08",
+      "slot": 25,
+      "gpu": 6,
+      "method": "D",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "P12",
+      "slot": 26,
+      "gpu": 6,
+      "method": "P",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "H16",
+      "slot": 27,
+      "gpu": 6,
+      "method": "H",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "P04",
+      "slot": 28,
+      "gpu": 7,
+      "method": "P",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "H08",
+      "slot": 29,
+      "gpu": 7,
+      "method": "H",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "K12",
+      "slot": 30,
+      "gpu": 7,
+      "method": "K",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4"
+      ],
+      "seed": 11
+    },
+    {
+      "id": "D16",
+      "slot": 31,
+      "gpu": 7,
+      "method": "D",
+      "train_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-3",
+        "3-4",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4"
+      ],
+      "seed": 11
+    }
+  ],
+  "base": {
+    "algorithm": "ppo",
+    "env_version": "v0",
+    "num_envs": 8,
+    "rollout_steps": 1024,
+    "rollouts": 1488,
+    "total_steps": 12189696,
+    "stack_size": 4,
+    "height": 84,
+    "width": 84,
+    "frame_skip": 4,
+    "max_pool": false,
+    "reset_noops_inclusive": [
+      0,
+      30
+    ],
+    "actions": [
+      [
+        "NOOP"
+      ],
+      [
+        "right"
+      ],
+      [
+        "right",
+        "A"
+      ],
+      [
+        "right",
+        "B"
+      ],
+      [
+        "right",
+        "A",
+        "B"
+      ],
+      [
+        "A"
+      ],
+      [
+        "left"
+      ],
+      [
+        "down"
+      ]
+    ],
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "epochs": 4,
+    "batch_size": 256,
+    "clip": 0.2,
+    "vf_coef": 0.5,
+    "grad_clip": 0.5,
+    "adam_eps": 1e-05,
+    "lr_linear": [
+      0.00025,
+      2.5e-05
+    ],
+    "ent_coef": 0.02,
+    "ent_coef_after": 0.01,
+    "ent_change_step": 6094848,
+    "normal_clear_bonus_raw": 500,
+    "extra_death_penalty_raw": -50,
+    "warp_bonus_raw": 0,
+    "reward_scale": 50,
+    "stall_steps_per_level": 200,
+    "decision_cap_per_level": 6000,
+    "landing": true
+  },
+  "methods": {
+    "D": {
+      "curriculum": "uniform",
+      "advantage": "global",
+      "adaptive_entropy": false
+    },
+    "E": {
+      "curriculum": "uniform",
+      "advantage": "global",
+      "adaptive_entropy": true
+    },
+    "F": {
+      "curriculum": "failure_ema",
+      "advantage": "global",
+      "adaptive_entropy": false
+    },
+    "H": {
+      "curriculum": "uniform",
+      "advantage": "per_level",
+      "adaptive_entropy": false
+    },
+    "K": {
+      "curriculum": "failure_ema",
+      "advantage": "global",
+      "adaptive_entropy": true
+    },
+    "L": {
+      "curriculum": "uniform",
+      "advantage": "per_level",
+      "adaptive_entropy": true
+    },
+    "M": {
+      "curriculum": "failure_ema",
+      "advantage": "per_level",
+      "adaptive_entropy": false
+    },
+    "P": {
+      "curriculum": "failure_ema",
+      "advantage": "per_level",
+      "adaptive_entropy": true
+    }
+  },
+  "schedule": {
+    "window_rollouts": 24,
+    "windows": 62,
+    "rollouts_per_slot_block": 2,
+    "blocks_per_window": 96,
+    "uniform_floor_blocks": 48,
+    "warmup_windows": 1,
+    "mastery_ema_decay": 0.9,
+    "weight_floor": 0.01,
+    "weight_power": 2,
+    "entropy_ema_decay": 0.9,
+    "entropy_target": 1,
+    "entropy_gain": 0.05,
+    "entropy_bonus_cap": 0.04,
+    "order": "shuffled_slots_levels_stagger_5"
+  },
+  "evaluation": {
+    "dev_rollouts": [
+      186,
+      372,
+      558,
+      744,
+      930,
+      1116,
+      1302,
+      1488
+    ],
+    "dev_tasks": "train_levels",
+    "dev_seed_noops": [
+      [
+        10000,
+        5,
+        16,
+        12
+      ],
+      [
+        10001,
+        13,
+        22,
+        1
+      ],
+      [
+        10002,
+        28,
+        19,
+        0
+      ],
+      [
+        10003,
+        9,
+        21,
+        13
+      ],
+      [
+        10004,
+        12,
+        26,
+        6
+      ]
+    ],
+    "dev_modes": [
+      "argmax"
+    ],
+    "best_key_descending": [
+      "total_clears",
+      "minimum_level_clears",
+      "negative_rollout"
+    ],
+    "final_seed_noops": [
+      [
+        50000,
+        4,
+        6,
+        5
+      ],
+      [
+        50001,
+        18,
+        29,
+        8
+      ],
+      [
+        50002,
+        30,
+        25,
+        17
+      ],
+      [
+        50003,
+        23,
+        12,
+        20
+      ],
+      [
+        50009,
+        3,
+        7,
+        28
+      ],
+      [
+        50033,
+        14,
+        16,
+        21
+      ],
+      [
+        50061,
+        9,
+        13,
+        27
+      ],
+      [
+        50163,
+        26,
+        15,
+        24
+      ],
+      [
+        50197,
+        2,
+        1,
+        19
+      ],
+      [
+        64251,
+        11,
+        10,
+        22
+      ]
+    ],
+    "weights": [
+      "last",
+      "best"
+    ],
+    "final_modes": [
+      "argmax",
+      "sample"
+    ],
+    "final_tasks": "train_levels + test_levels + world1_continuous",
+    "test_levels": [
+      "5-1",
+      "5-2",
+      "5-3",
+      "5-4",
+      "6-1",
+      "6-2",
+      "6-3",
+      "6-4",
+      "7-1",
+      "7-2",
+      "7-3",
+      "7-4",
+      "8-1",
+      "8-2",
+      "8-3",
+      "8-4"
+    ],
+    "primary_levels": [
+      "5-1",
+      "5-2",
+      "6-1",
+      "6-2",
+      "6-3",
+      "7-1",
+      "7-4",
+      "8-1",
+      "8-2",
+      "8-3",
+      "8-4"
+    ],
+    "variant_to_source": {
+      "5-3": "1-3",
+      "5-4": "2-4",
+      "6-4": "1-4",
+      "7-2": "2-2",
+      "7-3": "2-3"
+    },
+    "primary": "last_argmax_macro_clear_rate_primary_levels",
+    "rng_task_order": [
+      "1-1",
+      "1-2",
+      "1-3",
+      "1-4",
+      "2-1",
+      "2-2",
+      "2-3",
+      "2-4",
+      "3-1",
+      "3-2",
+      "3-3",
+      "3-4",
+      "4-1",
+      "4-2",
+      "4-3",
+      "4-4",
+      "5-1",
+      "5-2",
+      "5-3",
+      "5-4",
+      "6-1",
+      "6-2",
+      "6-3",
+      "6-4",
+      "7-1",
+      "7-2",
+      "7-3",
+      "7-4",
+      "8-1",
+      "8-2",
+      "8-3",
+      "8-4",
+      "world1_continuous"
+    ],
+    "sample_rng": "numpy_default_rng_SeedSequence([401,task_index,reset_seed,offset])",
+    "reward": "native",
+    "stall_steps": null,
+    "freeze_all_before_final": true,
+    "record_all": true,
+    "continuous": {
+      "environment": "SuperMarioBros-v0",
+      "ordered_path": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-1"
+      ],
+      "stop_before_first_action_in": "2-1",
+      "end_on_first_life_loss": true,
+      "warp_is_success": false,
+      "reset_memory_on_normal_transition": false
+    },
+    "primary_denominator_per_job": 330,
+    "secondary_denominator_per_job": 480,
+    "dev_workers_per_job": 1,
+    "final_workers_per_job": 2,
+    "matched_rollouts": {
+      "04": 372,
+      "08": 744,
+      "12": 1116,
+      "16": 1488
+    }
+  },
+  "totals": {
+    "train_decisions": 390070272,
+    "dev_episodes": 38400,
+    "final_episodes": 103680,
+    "matched_extra_episodes": 23040,
+    "all_episodes": 165120
+  },
+  "contrasts": {
+    "curriculum": [
+      "F-D",
+      "K-E",
+      "M-H",
+      "P-L"
+    ],
+    "entropy": [
+      "E-D",
+      "K-F",
+      "L-H",
+      "P-M"
+    ],
+    "normalization": [
+      "H-D",
+      "L-E",
+      "M-F",
+      "P-K"
+    ],
+    "bundle": "K-H",
+    "scale": "16-04"
+  },
+  "recording": {
+    "archive": "all_episodes",
+    "minimum_free_gib": 6,
+    "disk_projection_before_launch": true
+  }
+}

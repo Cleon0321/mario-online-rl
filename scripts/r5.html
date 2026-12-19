@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1-3 · 八组夜间训练</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f5ef;margin:0;color:#14332f;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1500px;padding:3vw;margin:auto}
+h1,h2,h3,p{margin:0 0 8px}h1{font-size:clamp(26px,3vw,42px)}h2{font-size:23px}h3{font-size:18px}small,.dim{color:#586e69}header,.row{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:8px}
+#status{font-size:18px;color:#006957}b{color:#007461}#percent{font-size:40px;font-weight:bold}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(298px,100%),1fr));gap:14px;margin:22px 0}
+article,aside{background:white;border:1px solid #d6ded8;border-radius:12px;padding:18px}article p{font-size:15px}progress{width:100%;accent-color:#007d69;height:16px;margin:10px 0}
+button,select{font:inherit;font-size:14px;background:#ecf4f0;color:#094d40;border:1px solid #aac6bd;border-radius:6px;padding:6px 12px;cursor:pointer}button:hover{background:#d6ece1}#warn{color:#ac381a;font-weight:600}
+video{max-width:100%;width:420px;image-rendering:pixelated;border-radius:8px;display:block;margin:16px auto;background:#112824}#info,#events{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<main><header><div><small>R5　/　纯在线 PPO　/　第一世界</small><h1>1-3　能不能站上高台，再走过小怪？</h1><div id="status">读取进度…</div></div><div id="percent">—</div></header>
+<p id="warn"></p><p id="eta" class="dim"></p><section id="cards"></section>
+<aside><div class="row"><h2>评估原始录像</h2><select id="clips" hidden></select></div><p id="info">首轮开发评估结束后，选择上方组别查看录像。</p>
+<video id="movie" controls muted playsinline hidden style="display:none"></video><p id="events"></p></aside>
+<p class="dim">每 10 秒刷新。上台要求在目标高台连续着地至少 4 游戏帧。越过指在高台后方重新接地，未区分踩怪和避让。训练通关与末次终测分开统计。</p></main>
+<script>
+const $=k=>document.getElementById(k),fmt=n=>Number(n||0).toLocaleString('en-US');
+async function json(url){let r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error(r.status);return r.json()}
+async function show(wave,id,label){
+ let base='/'+wave+'/'+id+'/'+label+'/';
+ try{
+ const report=await json(base+'results.json'), s=$('clips'),m=$('movie');s.hidden=false;s.innerHTML='';
+ const eps=report.episodes.sort((a,b)=>b.success-a.success||b.landed-a.landed||b.max_x-a.max_x);
+ eps.forEach((e,i)=>s.add(new Option(id+' / '+label+' · '+e.mode+' · '+e.seed+'-'+e.offset+' · '+(e.success?'通关':e.landed?'已上台':'x '+e.max_x),i)));
+ s.onchange=()=>{let e=eps[Number(s.value)];m.style.display='block';m.hidden=false;m.src=base+e.video;
+ $('info').textContent='原生分 '+e.raw_return+'　最远 x '+e.max_x+'　'+e.end_reason+'　空等 '+e.reset_frames+' 帧';
+ $('events').textContent=e.jumps.map(j=>'第 '+j.t+' 步　起跳决策 x '+j.decision_x+'　最高 y '+j.peak+'　落点 '+(j.end||'无')).join('\n')||'未记录到矮台起跳。'};
+ s.onchange()
+ }catch(e){$('info').textContent='本轮结果还未写完，请稍后再试。'}
+}
+function draw(d){
+ const st=d.state,w=st.wave||'smoke';
+ let total=0,n=0;
+ $('warn').textContent=st.error||(!d.active&&!st.finished?'后台当前未运行，请检查日志。':'');
+ $('status').textContent=(w==='formal'?'正式实验':'独立短测')+'　'+(st.phase||'等待')+'　'+(d.active?'后台运行中':st.finished?'已结束':'')+'　可用 '+d.free+' GiB';
+ $('cards').innerHTML=d.jobs.map(j=>{
+ let c=j.counts||{},x=j.step||0,b=j.budget||0;n+=x*j.skip;total+=b*j.skip;
+ let age=Math.round(d.now-(j.updated||d.now)),v=j.dev||[],dev=v[v.length-1],buttons=[];
+ if(dev)buttons.push('dev-'+String(dev.rollout).padStart(4,'0'));
+ for(let k of ['last','best'])if(j[k])buttons.push(k);
+ return '<article><div class="row"><h3>'+j.id+'　'+(j.landing?'落地结算':'原始位移')+' · '+j.skip+' 帧</h3><small>GPU '+j.gpu+' / 种子 '+(w==='smoke'?j.seed+730:j.seed)+'</small></div>'+
+ '<div class="row"><span>'+(j.phase||'待启动')+'</span><small>'+(j.sps||'—')+' 步/秒 · '+age+' 秒前</small></div><progress max="'+(b||1)+'" value="'+x+'"></progress>'+
+ '<p>'+fmt(x)+' / '+fmt(b)+' 决策</p><p>到矮台 '+fmt(c.shelf)+'　<b>上台 '+fmt(c.land)+'</b>　上台后越过 '+fmt(c.land_pass)+'</p>'+
+ '<p>最远 x '+fmt(j.mx)+'　≥900 共 '+fmt(c.far)+' 局</p><p>训练通关 '+fmt(c.flags)+'　开发 '+(dev?dev.wins+'/'+(w==='formal'?15:1):'—')+'</p>'+
+ '<p><b>末次终测 '+(j.last?j.last.argmax+'/'+(w==='formal'?30:1)+'　采样 '+j.last.sample:'—')+'</b></p><div class="row">'+buttons.map(k=>'<button onclick="show(\''+w+'\',\''+j.id+'\',\''+k+'\')">'+k+'</button>').join('')+'</div></article>'
+ }).join('');
+ $('percent').textContent=total?(100*n/total).toFixed(1)+'%':'—';
+ $('eta').textContent=(w==='formal'&&d.eta!==null?'预计训练还需 '+Math.ceil(d.eta/60)+' 分钟，另计评估时间。':'')+'进度按名义游戏帧计算。'+(w==='smoke'?'短测后按实测速率锁定预算。':'')+'刷新于 '+new Date().toLocaleTimeString()
+}
+async function refresh(){try{draw(await json('/status'))}catch(e){$('warn').textContent='连接中断，请检查 SSH 隧道。页面将自动重试。'}}
+refresh();setInterval(refresh,10000)
+</script></html>

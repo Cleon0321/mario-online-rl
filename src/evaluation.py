@@ -58,14 +58,24 @@ def route_metrics(info,trace,actions):
 
 def play(env, cfg, path, index, label, seed0, choose, parallel=False):
     seed, offset = seed0 + index//3, index%3
+    panel=cfg.get('test_panel') if label in ('last','best') else None
+    if panel:
+        seed=panel[index//3][0]
     if parallel:
         obs = env.reset(seed, skip_reset_draws=offset)
     else:
         obs = env.reset(seed if offset==0 else None)
+    if panel and env.reset_frames!=panel[index//3][offset+1]:
+        raise ValueError('R3 test opening does not match the locked panel')
     clip = label+'.mp4' if index==0 else '%s_ep%02d.mp4'%(label,index+1)
     record_all = cfg.get('record_all',False)
     rec = None
     acts, trace = [], []
+    capture = cfg.get("course") and label=="last" and index==0
+    if cfg.get("course"):
+        coins=int(env._raw_env.unwrapped._get_info()["coins"])
+        collected=0
+        samples=[]
     total = 0.
     try:
         if index==0 or record_all:
@@ -75,9 +85,15 @@ def play(env, cfg, path, index, label, seed0, choose, parallel=False):
             rec.append_data(env.rgb_frame())
         while True:
             action = choose(obs)
+            if capture and len(acts) in (0, 10, 25, 40, 60, 100, 150, 200, 250, 350, 450, 600):
+                samples.append((len(acts),obs.copy(),action))
             acts.append(action)
             obs, reward, terminal, truncated, info = env.step(action)
             total += reward
+            if cfg.get("course"):
+                now=int(info["coins"])
+                collected+=(now-coins)%100
+                coins=now
             if record_all:
                 trace.append([int(info['x_pos']),int(info['y_pos']),action])
             if rec:
@@ -90,6 +106,11 @@ def play(env, cfg, path, index, label, seed0, choose, parallel=False):
     assert info['end_reason']!='stall' and total==info['episode_raw_reward']
     row = dict(seed=seed, episode=offset, raw_return=total, action_counts=Counter(acts),
                last_actions=acts[-20:], **episode(info))
+    if cfg.get("course"):
+        row.update(coins=collected, game_time_left=int(info["time"]))
+        if capture:
+            steps,states,targets=zip(*samples)
+            np.savez_compressed(path/"inputs.npz",steps=steps,states=states,actions=targets)
     if record_all:
         row.update(video=clip, route_hint=route_hint(info,trace), xy_action=trace)
         if cfg.get('track_level'):

@@ -39,7 +39,7 @@ def background(command,name):
     return proc
 
 
-def serve():
+def serve(*,warp=False,r3=False):
     if not server_ok():
         proc=background(['start.py','serve','--port',str(PORT)],'gate2b-web')
         for _ in range(40):
@@ -50,6 +50,11 @@ def serve():
                 break
         if not server_ok():
             raise SystemExit('网页启动失败。请查看 runs/gate2b-web.log，确认端口未被其他项目使用。')
+    if r3:
+        return
+    if warp:
+        print('跳关总览',URL+'warp.html')
+        return
     print('监控页面',URL+'gate2b.html')
     print('八卡总览',URL+'multi.html')
 

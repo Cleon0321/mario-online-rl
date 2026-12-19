@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>马里奥 · 课程实验</title>
+<style>
+body{max-width:1450px;margin:3vw auto;padding:0 3%;background:#f4f5ee;color:#193735;font:16px/1.6 system-ui;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(23px,3vw,36px);margin:0}h2{margin:0;font-size:18px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:14px;margin-top:20px}
+article{border-radius:14px;border:1px solid #d1ded7;background:white;padding:18px}small,footer{color:#526c69}progress{width:100%;height:15px;accent-color:#04836d}b,a{color:#007660}a{margin-right:18px}strong{float:right;font-size:24px} .err{color:#b04126}#status{margin:10px 0}footer{margin:18px 0}
+</style>
+<body><strong id="rate"></strong><h1>马里奥 · 特征对照与奖励复验</h1><div id="status">正在连接…</div><progress id="total" max="1"></progress><section></section><footer>每 8 秒更新 · 训练触旗与独立终测分列 · 短测不进入正式结果 · 末次录像与热图取确定性终测第 1 局</footer>
+<script>
+const el=s=>document.querySelector(s),fmt=n=>n.toLocaleString("en-US"),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;');
+async function refresh(){
+try{
+const d=await (await fetch('/status',{cache:'no-store'})).json(),rows=d.rows,done=rows.filter(r=>r.ok).length;
+let n=rows.reduce((a,r)=>a+r.step,0),m=rows.reduce((a,r)=>a+r.total,0);
+el('#total').value=n/m;el('#rate').textContent=(100*n/m).toFixed(1)+'%';
+el('#status').textContent=(d.active?'调度中':'调度已退出')+' · '+(d.state.note||'等待启动')+' · 已验收 '+done+'/'+rows.length+' · '+fmt(n)+' / '+fmt(m)+' 步 · 余 '+d.free+' GiB · '+new Date().toLocaleTimeString();
+el('section').innerHTML=rows.map(r=>{
+let a=r.last||r.eval,eta=r.speed>0&&r.step<r.total?' · 训练余 '+Math.ceil((r.total-r.step)/r.speed/60)+' 分钟':'';
+return '<article><small>'+(r.id<'O'?'DQN 1-1':'PPO 1-2')+'　GPU '+r.gpu+'</small><h2>'+r.id+'　'+r.name+'</h2><progress max="'+r.total+'" value="'+r.step+'"></progress><div>'+fmt(r.step)+' / '+fmt(r.total)+'</div><div class="'+(r.note.includes('异常')?'err':'')+'">'+esc(r.note)+'</div><small>'+r.speed+' 步/秒'+eta+(r.ok||!r.step?'':' · '+r.seconds+' 秒前')+'<br>'+esc(r.metrics)+'</small><div>训练触旗 '+fmt(r.flags)+'</div>'+
+(a.n?'<b>'+(r.last?'末次':esc(a.label))+' '+a.wins+'/'+a.n+' · 原生回报 '+a.raw.toFixed(1)+'</b>':'')+(r.sample?' · 采样 '+r.sample.wins+'/'+r.sample.n:'')+
+(r.ok&&d.state.mode==='formal'?'<div>'+['last.mp4','cam.png','last.json'].map((s,i)=>'<a target="_blank" href="/'+r.id+'/'+s+'">'+['录像','Grad-CAM','逐局数据'][i]+'</a>').join('')+'</div>':'')+'</article>'}).join('');
+}catch(e){el('#status').textContent='连接中断，正在重试。请保持 Mac 的网页隧道窗口开启。'}
+}
+refresh();setInterval(refresh,8000)
+</script></body></html>

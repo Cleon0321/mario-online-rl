@@ -59,6 +59,10 @@ def train(cfg):
         target=deepcopy(net).requires_grad_(False).train(net.noisy)
         opt=torch.optim.Adam(net.parameters(),lr=cfg['lr'],eps=cfg['adam_eps'])
         job.init(net)
+        novelty=None
+        if cfg.get('rnd'):
+            from .r3_rnd import LocalRND
+            novelty=LocalRND(cfg)
         if n>1:
             replay=ResidentReplay(cfg) if resident else ParallelReplay(cfg)
         else:
@@ -96,6 +100,8 @@ def train(cfg):
                     scores.append(learn(net,target,opt,replay.sample(rng,cfg['batch_size'],'cuda'),cfg))
                     job.updates+=1
                 r,t,tr,raw,ended,final=env.step_wait()
+                if novelty is not None:
+                    r=novelty.apply(r,env.obs,env.rnd_active,ended)
                 replay.finish(r,t,tr,final)
                 job.actions.update(actions.tolist())
                 job.frames+=sum(raw)
@@ -127,6 +133,9 @@ def train(cfg):
                 torch.cuda.synchronize()
                 dt=time.monotonic()-last
                 stats={'epsilon':1. if step<=warm and not net.noisy else epsilon}
+                if novelty is not None:
+                    stats.update(rnd_samples=novelty.samples,rnd_updates=novelty.updates,
+                                 rnd_loss=novelty.loss,rnd_total_raw=novelty.total)
                 if net.noisy:
                     stats['sigma_abs']=net.adv.weight_sigma.detach().abs().mean().item()
                 if net.noisy or resident:

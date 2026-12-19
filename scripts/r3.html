@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R3 · 远端进管研究</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#192e3b;font:14px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1480px;margin:auto;padding:26px 3vw}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{font-size:26px;margin:4px 0}h2{font-size:17px;margin:24px 0 10px}
+small,#sub,.muted{color:#506577}b{font-weight:650}header b{color:#036a62;letter-spacing:1px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(298px,100%),1fr));gap:12px}
+article,.box{background:white;border:1px solid #d9e1e7;border-radius:12px;padding:15px}article a{font-weight:700}
+a{color:#075ca4;text-underline-offset:3px}progress{display:block;width:100%;height:10px;margin:9px 0;accent-color:#0b8675}
+.box{overflow:auto;padding:0}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}th,td{padding:10px 12px;border-bottom:1px solid #e2e8eb}th{font-weight:550;background:#eaf0f3}th:first-child,td:first-child{text-align:left}
+.ok{color:#04715c}.bad{color:#a1301b}.live{color:#0c619f}#warn{white-space:pre-wrap;overflow-wrap:anywhere}
+button{font:inherit;padding:6px 10px;border-radius:7px;border:1px solid #bccbd3;background:white;color:inherit;cursor:pointer}
+button.sel{background:#234254;color:white}#total{accent-color:#165f9f;height:13px}nav{margin:20px 0 10px}
+</style>
+<main>
+<header><b>MARIO RL　/　R3　·　1-2</b><small id="stamp"></small></header>
+<h1>远端进管实验</h1>
+<div id="sub">正在连接训练机…</div>
+<progress id="total" value="0" max="32"></progress>
+<div id="warn" class="bad"></div>
+<h2 id="heading">当前训练</h2><div id="cards"></div>
+<nav><b>全部任务</b><div id="filter"><button class="sel">全部</button> <button>运行中</button> <button>完成</button> <button>排队</button> <button>其他</button></div></nav>
+<div class="box"><table><thead><tr><th>实验 / 种子</th><th>状态</th><th>步数 / 万</th><th>下落</th><th>曾上管 2 / 3 / 4</th><th>训练进管 2 / 3 / 4</th><th>首次 4-1</th><th>开发目标</th><th>最佳目标</th><th>末次目标</th><th>末次 2 / 3 / 4</th><th>触旗</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted">每 10 秒更新。目标列按本组指定的目的地计分。A、B 接受任意目标。点击实验名查看曲线和每局录像。上管按连续两帧高度和位置估算，最终以实际关卡变化为准。</p>
+</main>
+<script>
+const el=id=>document.getElementById(id), date=t=>t?new Date(t*1000).toLocaleString('zh-CN',{hour12:false}):'—';
+const score=r=>r?r.goal_hits+'/'+r.n:'—',triple=(obj,p='')=>obj?[2,3,4].map(i=>obj[p+i+'-1']||0).join(' / '):'—';
+let data,filter='全部';
+const node=(parent,tag,txt,cls)=>{const x=document.createElement(tag);x.textContent=txt??'';if(cls)x.className=cls;parent.append(x);return x};
+function label(parent,r){
+ const a=node(parent,r.available?'a':'span',r.id+' · '+r.title);
+ if(r.available)a.href='./'+r.name+'/live.html';
+}
+function render(d){
+ const all=d.rows,run=all.filter(r=>r.status==='运行中'),done=all.filter(r=>r.status==='完成');
+ const warn=all.filter(r=>['失败','截止','跳过'].includes(r.status));
+ el('stamp').textContent='更新 '+date(d.time);
+ el('sub').textContent=(d.phase||'等待启动')+'　·　已验收 '+done.length+' / '+all.length+'　·　主体 '+done.filter(r=>r.priority<4).length+' / 24　·　训练截止 '+date(d.cutoff)+'　·　'+(d.note||'');
+ el('total').value=done.length;
+ el('warn').textContent=[d.heartbeat&&!d.finished&&d.time-d.heartbeat>150?'调度心跳超过 150 秒，需核对进程。':'',...warn.map(r=>r.id+' '+r.status+' '+r.note)].filter(Boolean).join('　');
+ el('heading').textContent='当前训练 · '+run.length+' 张卡';
+ const cards=el('cards');cards.replaceChildren();
+ if(!run.length)node(cards,'article',Object.entries(d.smoke||{}).map(([g,v])=>g+' 短测 '+v.status).join('　')||'等待调度');
+ for(const r of run.sort((a,b)=>String(a.gpu).localeCompare(String(b.gpu)))){
+  const a=node(cards,'article'),h=node(a,'div','','line');label(h,r);node(h,'b','GPU '+r.gpu,'live');
+  const pct=100*(r.step||0)/(r.total||2000000);
+  const p=node(a,'progress');p.max=100;p.value=pct;
+  const t=r.train_warp||{},m=r.r3||{},l=r.latest||{};
+  node(a,'div',pct.toFixed(1)+'% · '+Math.round(r.speed||0)+' 步/秒 · '+Math.round(r.gpu_mib||0)+' MiB');
+  node(a,'div','训练进管　'+triple(t)+'　·　目标 '+(m.goal_hits||0));
+  node(a,'div','屋顶 '+(t.roof||0)+'　下落 '+(t.drop||0)+'　触旗 '+(r.train_flags||0));
+  node(a,'div','对准　'+triple(m,'aligned_')+'　按下　'+triple(m,'press_'));
+  node(a,'div','进度分 '+(m.progress_raw||0)+'　RND '+Math.round(l.rnd_total_raw||0)+'　原生 '+Math.round(m.native_raw||0));
+  node(a,'div','开发目标 '+score(r.scores?.dev)+'　·　纯训练剩余 '+(r.eta!=null?Math.ceil(r.eta/60)+' 分':'估计中'));
+  node(a,'small',r.time&&d.time-r.time>120?'进度已停滞，请检查日志':r.note,r.time&&d.time-r.time>120?'bad':'muted');
+ }
+ el('rows').replaceChildren();
+ for(const r of all){
+  if(filter!=='全部'&&(filter==='其他'?!warn.includes(r):r.status!==filter))continue;
+  const tr=node(el('rows'),'tr'),s=r.scores||{},t=r.train_warp,m=r.r3;
+  label(node(tr,'td'),r);node(tr,'td',r.status,r.status==='完成'?'ok':warn.includes(r)?'bad':'live');
+  for(const x of [((r.step||0)/10000).toFixed(1),t?.drop??'—',triple(m,'top_'),triple(t),r.first_targets?.['4-1']??'—',score(s.dev),score(s.best),score(s.last),triple(s.last?.targets),s.last?.wins??'—'])node(tr,'td',x);
+ }
+}
+el('filter').onclick=e=>{if(e.target.tagName!=='BUTTON')return;filter=e.target.textContent;for(const b of el('filter').children)b.classList.toggle('sel',b===e.target);if(data)render(data)};
+async function tick(){try{const r=await fetch('./r3.json',{cache:'no-store'});if(!r.ok)throw Error();data=await r.json();render(data)}catch(e){el('warn').textContent='无法更新数据，请确认 SSH 隧道和训练机连接。'}finally{setTimeout(tick,10000)}}tick()
+</script></html>

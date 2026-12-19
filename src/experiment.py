@@ -7,11 +7,12 @@ import shutil
 from pathlib import Path
 import numpy as np
 import torch
-from torch.utils.tensorboard import SummaryWriter
+from .tb_writer import SummaryWriter
 from .dqn import model_hash
 from .evaluation import GreedyPool, serial, route_hint
 from .live import Live,RUNS,ROOT,atomic,dump
 from .train import atomic_save
+from .warp import counts as count_warps, selection, TARGETS
 
 
 
@@ -39,12 +40,18 @@ class Run:
         shutil.copytree(ROOT/'src',self.path/'source'/'src',ignore=shutil.ignore_patterns('__pycache__'))
         self.live=Live(self.path,cfg['phase'],cfg['total_steps'],note='初始化环境和随机权重',
                        group=cfg.get('monitor_group'),isolated=cfg.get('isolated',False))
+        if cfg.get("course"):
+            self.live.history_limit=32  # All steps remain in events.jsonl and TensorBoard.
         self.tb=SummaryWriter(str(self.path/'tb'),flush_secs=5)
         self.lastbeat=0
         self.best=None
         self.updates=self.step=self.frames=self.flags=self.episodes=0
         self.first_flag=None
         self.level_exits=0
+        self.warp_counts=Counter()
+        self.r3_counts=Counter()
+        self.first_targets={}
+        self.first_warp=None
         self.actions=Counter()
         self.started=time.monotonic()
         self.eval_pool=None
@@ -76,6 +83,21 @@ class Run:
                 self.first_flag=min(e.get('decision_at',self.step) for e in successes)
             self.level_exits+=sum(bool(e['level_changes']) for e in eps)
             self.live.data.update(first_flag=self.first_flag,train_exits=self.level_exits)
+        if self.cfg.get('warp'):
+            self.warp_counts.update(count_warps(eps))
+            if self.first_warp is None:
+                self.first_warp=min((e['decision_at'] for e in eps if e['warp']['target']),default=None)
+            self.live.data.update(train_warp=dict(self.warp_counts),first_warp=self.first_warp)
+            stats.update(warps=self.warp_counts['warps'])
+            if self.cfg.get('r3_id'):
+                from .r3 import aggregate
+                self.r3_counts.update(aggregate(eps))
+                for ep in eps:
+                    target=ep['warp']['target']
+                    if target:
+                        self.first_targets.setdefault(target,ep['decision_at'])
+                self.live.data.update(r3=dict(self.r3_counts),first_targets=self.first_targets,
+                                      goal=self.cfg['warp']['goal'])
         self.episodes+=len(eps)
         for e in eps:
             self.live.log('episode',recorded_at=self.step,**e)
@@ -147,6 +169,19 @@ class Run:
         if cfg.get('record_all'):
             row['clips']=[dict(video=e['video'],hint=e['route_hint'],x=e['max_x']) for e in results]
             row['video']=next((e['video'] for e in results if e.get('normal_flag_get',e['flag_get'])),video)
+        if cfg.get('warp'):
+            totals=count_warps(results)
+            row.update(warps=totals['warps'],warp=totals,targets={k:totals[k] for k in TARGETS})
+            if cfg.get('r3_id'):
+                from .r3 import aggregate
+                detail=aggregate(results)
+                row.update(goal_hits=detail['goal_hits'],r3=dict(detail),goal=cfg['warp']['goal'])
+                self.tb.add_scalar('eval_argmax/goal_hits',row['goal_hits'],self.step)
+            for clip,e in zip(row['clips'],results):
+                if e['warp']['target']:
+                    clip['hint']='跳关至 '+e['warp']['target']
+            row['video']=next((e['video'] for e in results if e['warp'].get('goal_hit',e['warp']['target'])),row['video'])
+            self.tb.add_scalar('eval_argmax/warps',row['warps'],self.step)
         atomic(self.path/(label+'.json'),dump(dict(summary=row,episodes=results,model_hash=policy_hash,
                                                    stall_steps=None,mode='sample' if sample else 'argmax')))
         self.live.evaluated(row)
@@ -158,7 +193,7 @@ class Run:
         self.checkpoint(model,opt)
         self.beat('正在进行独立评估',force=True)
         row=self.evaluate(model,'dev_%09d'%self.step,self.cfg['dev_n'],10000)
-        key=(row['wins'],row.get('selection_raw',row['raw']))
+        key=selection(row)
         if self.best is None or key>self.best:
             self.best=key
             atomic_save(self.path/'best.pt',torch.load(str(self.path/'last.pt'),map_location='cpu'))

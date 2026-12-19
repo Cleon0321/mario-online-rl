@@ -3,6 +3,7 @@ from collections import deque
 import numpy as np
 import gym
 from .mario_env import MarioEnv as Original, _preprocess
+from .warp import WarpRoute
 
 
 def unpack(result):
@@ -29,6 +30,9 @@ class MarioEnv(Original):
         self.bonus=cfg.get('flag_bonus_raw',100)
         self.extra=cfg.get('extra_death_penalty_raw',0)
         self.target=tuple(cfg.get('track_level',()))
+        self.warp_spec=cfg.get('warp')
+        if self.warp_spec and self.target!=(1,2):
+            raise ValueError('warp study requires track_level=[1,2]')
 
     def reset(self,seed=None,*,skip_reset_draws=0):
         if seed is not None:
@@ -54,6 +58,13 @@ class MarioEnv(Original):
         self.level_changes=[]
         self.level_missing=False
         self.level_raw=0.
+        if self.warp_spec and 'goal' in self.warp_spec:
+            from .r3 import R3Route
+            self.warp=R3Route(self.warp_spec)
+        else:
+            self.warp=WarpRoute(self.warp_spec) if self.warp_spec else None
+        if self.warp and self.training:
+            self.warp_trace=deque(maxlen=128)
         self.max_x=int(info.get('x_pos',0))
         self._life=info.get('life')
         self._must_reset=False
@@ -70,6 +81,9 @@ class MarioEnv(Original):
         exit_level=False
         previous=None
         before=self.max_x
+        correction=0.
+        if self.warp and not self.level_changes:
+            self.warp.begin(self.episode_steps+1,self.actions[action])
         for i in range(self.frame_skip):
             frame,r,term,trunc,info=unpack(self._env.step(int(action)))
             raw+=r
@@ -88,6 +102,8 @@ class MarioEnv(Original):
                     break
             if not self.level_changes:
                 allowed+=r
+                if self.warp:
+                    correction+=self.warp.frame(self.episode_steps+1,info,r)
             self.max_x=max(self.max_x,int(info.get('x_pos',0)))
             life=info.get('life')
             if info.get('flag_get') or (life is not None and self._life is not None and life<self._life):
@@ -103,6 +119,9 @@ class MarioEnv(Original):
         self.episode_frames+=i+1
         self.episode_raw_reward+=raw
         self.idle=0 if self.max_x>before else self.idle+1
+        stall=self.stall_steps
+        if stall and self.warp and self.warp.events['drop']:
+            stall=self.warp_spec.get('stall_after_drop',stall)
         if exit_level:
             reason='level_exit'
         elif term:
@@ -111,7 +130,7 @@ class MarioEnv(Original):
             reason='environment_time_limit'
         elif self.episode_steps>=self.max_episode_steps:
             reason,trunc='decision_time_limit',True
-        elif self.stall_steps and self.idle>=self.stall_steps:
+        elif stall and self.idle>=stall and not (self.warp and self.warp.neutral):
             reason,trunc='stall',True
         else:
             reason='running'
@@ -125,7 +144,16 @@ class MarioEnv(Original):
             info.update(normal_flag_get=normal,level_raw=self.level_raw,level_missing=self.level_missing,
                         level_changes=self.level_changes.copy())
         addition=self.bonus if normal else self.extra if reason=='death' else 0.
-        return np.stack(self._stack), (allowed+addition)/self.reward_scale if self.training else raw,term,trunc,info
+        if self.warp:
+            info['warp']=self.warp.record(self.level_changes,self.level_missing)
+            if self.training and self.warp.events['roof']:
+                self.warp_trace.append([self.episode_steps,int(info['x_pos']),int(info['y_pos']),int(action)])
+            if exit_level and info['warp']['target']:
+                if info['warp'].get('goal_hit',True):
+                    correction+=self.warp_spec['success_raw']
+                info['warp']['exit_trace']=list(self.warp_trace)
+        reward=(allowed+addition+correction)/self.reward_scale if self.training else raw
+        return np.stack(self._stack),reward,term,trunc,info
 
 
 def episode(info):
@@ -134,4 +162,6 @@ def episode(info):
     if 'normal_flag_get' in info:
         for key in ('normal_flag_get','level_raw','level_missing','level_changes'):
             row[key]=info[key]
+    if 'warp' in info:
+        row['warp']=info['warp']
     return row

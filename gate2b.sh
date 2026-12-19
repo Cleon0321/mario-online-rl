@@ -79,7 +79,7 @@ case "$mode" in
     "$py" -B scripts/check_archive.py
     "$py" -B -m pytest -q tests --disable-warnings -p no:cacheprovider
     "$py" -c 'import sys; print(sys.executable)' > "$python_path_file"
-    echo '环境检查通过。下一步运行 bash gate2b.sh smoke'
+    echo "环境检查通过。下一步运行 bash ${MARIO_ENTRY:-gate2b.sh} smoke"
     ;;
   smoke|train|web|status|multi-plan|multi-train|multi-status)
     if [[ -z "$py" && ( "$mode" == web || "$mode" == status || "$mode" == multi-plan || "$mode" == multi-status ) ]]; then

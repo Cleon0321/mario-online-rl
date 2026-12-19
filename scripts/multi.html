@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>1-2 · 八卡训练监控</title>
+<title>1-2 · 八组训练监控</title>
 <style>
 :root{--ink:#152f36;--soft:#52696e;--line:#d8e3e1;--teal:#007566;--blue:#345daa;--bg:#f2f6f5}
 *{box-sizing:border-box}body{margin:0;font:14px/1.55 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;background:var(--bg);color:var(--ink)}
@@ -27,8 +27,8 @@ footer{padding:18px 0}.foot{margin-top:5px;font-size:12px}.narrow{display:none}#
 </style>
 <main>
 <header><b>ONLINE RL　/　1-2</b><nav><a id="single" href="gate2b.html">短测与 Gate 2B</a><span id="sync">连接中</span><button id="reload">刷新</button></nav></header>
-<h1>八卡训练监控</h1>
-<p>每组 200 万决策步　·　训练种子 0　·　按动作与奖励配对，比较两种探索方式</p>
+<h1>八组训练监控</h1>
+<p id="intro">每组 200 万决策步　·　训练种子 0　·　按动作与奖励配对，比较两种探索方式</p>
 <div id="error" role="alert" hidden></div>
 <div class="summary">
  <div class="main"><small>总训练进度</small><strong id="pct">—</strong><small id="steps"></small></div>
@@ -57,6 +57,7 @@ footer{padding:18px 0}.foot{margin-top:5px;font-size:12px}.narrow{display:none}#
    <div><small>最佳终测</small><b class="best"></b></div>
    <div><small>末次终测</small><b class="last"></b></div>
   </div>
+  <p class="milestones" hidden></p>
   <div class="row"><details><summary>训练指标与路线</summary><p class="stats"></p><p class="route"></p><p class="note"></p></details>
   <a class="link" target="_blank" rel="noopener" hidden>曲线与录像 ↗</a></div>
  </article>
@@ -66,11 +67,21 @@ const frozen=/*SNAPSHOT*/null, $=id=>document.getElementById(id), put=(id,v)=>$(
 const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('zh-CN',{maximumFractionDigits:d}):'—';
 const duration=s=>!Number.isFinite(s)?'—':s<60?'不足 1 分钟':(s>=3600?Math.floor(s/3600)+' 时 ':'')+Math.floor(s/60)%60+' 分';
 const cards=[];
+const warp=/*WARP*/false;
+if(warp){
+ document.title=document.querySelector('h1').textContent='1-2 跳关实验 · 八组对照';
+ put('intro','每组 200 万决策步　·　种子 0　·　主指标为末次贪心评估跳关数，按首次进入 2-1、3-1、4-1 计');
+ $('single').hidden=true;
+ document.querySelector('footer p').textContent='每 20 万步评估 15 局，最佳和末次各测 30 局。训练列记录累计跳关数，另三列仅统计独立评估跳关。';
+ document.querySelector('footer .foot').textContent='下落和对准来自位置估计。按下限于在管口对准后做出的动作。展开各组可核对正常触旗和目标分布。';
+ $('tile').content.querySelector('.nums small').textContent='训练跳关';
+}
 function init(rows){
  for(let i=0;i<4;i++){
   const r=rows[i], box=document.createElement('section'), group=document.createElement('div');
   group.className='group';
-  for(const [tag,text] of [['b',r.group],['span',r.actions+' 动作 · +'+r.bonus],['small','PPO 末次 '+[0,0,30,27][i]+'/30']]){
+  const labels=warp?[['b',r.group],['span',r.design],['small',r.actions+' 动作']]:[['b',r.group],['span',r.actions+' 动作 · +'+r.bonus],['small','PPO 末次 '+[0,0,30,27][i]+'/30']];
+  for(const [tag,text] of labels){
    const e=document.createElement(tag);e.textContent=text;group.append(e);
   }
   box.append(group);
@@ -93,24 +104,35 @@ function paint(data){
  put('speed',sum(active,'speed')?fmt(sum(active,'speed'),1):'—');
  put('eta',done===8?'已完成':active.length+done===8&&active.every(r=>r.eta!=null)?(step===total?'终测中':duration(Math.max(...active.map(r=>r.eta)))):'待估计');
  $('error').hidden=!warnings.length;
- put('error',warnings.map(r=>r.mode+' '+r.group+' '+r.status+'，查看 runs/multi2b/'+r.name+'.log').join('　'));
+ put('error',warnings.map(r=>r.mode+' '+r.group+' '+r.status+'，查看 runs/'+(warp?'warp':'multi2b')+'/'+r.name+'.log').join('　'));
+ if(warp&&data.smoke?.name&&!frozen){
+  const s=data.smoke;$('single').hidden=false;$('single').href=s.name+'/live.html';
+  put('single','短测 '+s.status+' · '+fmt(s.step)+' 步');
+ }
  rows.forEach((r,i)=>{
   const el=key=>cards[i].querySelector('.'+key), set=(key,v)=>el(key).textContent=v;
   const gpu=r.gpu==null?'槽位 '+i:'GPU '+(r.gpu.length>12?r.gpu.slice(0,12)+'…':r.gpu);
-  set('gpu',gpu+' · '+r.mode+(i===0?' · 主实验':''));
+  set('gpu',gpu+' · '+r.mode+(i===0&&!warp?' · 主实验':''));
   set('badge',r.status);el('badge').className='badge '+(warnings.includes(r)?'bad':['已完成','运行中'].includes(r.status)?'ok':'');
   set('pct',(100*r.step/r.total).toFixed(1)+'%');el('fill').style.width=(100*r.step/r.total)+'%';
   set('count',fmt(r.step)+' 步');set('rate',fmt(r.speed,1)+' 步/秒 · '+fmt(r.gpu_mib==null?null:r.gpu_mib/1024,2)+' GiB');
-  set('flags',fmt(r.flags));
+  set('flags',fmt(warp?r.training.warps:r.flags));
   for(const key of ['dev','best','last']){
-   const v=r.results[key];set(key,v?v.wins+'/'+v.n:'—');
+   const v=r.results[key];set(key,v?(warp?v.warps:v.wins)+'/'+v.n:'—');
   }
   const v=r.results.last||r.results.best||r.results.dev;
   set('stats','平均 Q '+fmt(r.q,3)+' · TD 损失 '+fmt(r.td,4)+' · 首次训练触旗 '+fmt(r.first)+' 步');
   set('route',v?'最近评估 '+fmt(v.step)+' 步 · 平均最远 x '+fmt(v.x,1)+' · 超时 '+fmt(v.timeout)+' · 卡墙 '+fmt(v.wall)+' · 管口按下 '+fmt(v.pipe_down)+' · 关卡变化 '+fmt(v.level_changes):'等待独立评估');
+  if(warp){
+   const t=r.training,targets=o=>['2-1','3-1','4-1'].map(k=>k+' × '+fmt(o[k])).join(' · ');
+   el('milestones').hidden=false;
+   set('milestones','训练　屋顶 '+fmt(t.roof)+' → 下落 '+fmt(t.drop)+' → 对准 '+fmt(t.lip)+' → 按下 '+fmt(t.down));
+   set('stats','首次训练跳关 '+fmt(r.first_warp)+' 步 · 触旗 '+fmt(r.flags)+' · '+targets(t)+' · Q '+fmt(r.q,3)+' · TD '+fmt(r.td,4));
+   set('route',Object.entries(r.results).map(([k,o])=>k+' @ '+fmt(o.step)+' 步　触旗 '+o.wins+'/'+o.n+'　'+targets(o.warp)+'　下落 '+o.warp.drop+'　对准 '+o.warp.lip+'　按下 '+o.warp.down).join(' ｜ ')||'等待独立评估');
+  }
   set('note',(r.note||'等待启动')+(r.updated?' · '+new Date(r.updated*1000).toLocaleTimeString('zh-CN'):''));
-  el('link').hidden=!r.live||!!frozen;
-  if(r.live&&!frozen)el('link').href=r.name+'/live.html';
+  el('link').hidden=!r.live||(!warp&&!!frozen);
+  if(r.live)el('link').href=r.name+'/live.html';
  });
  put('sync',frozen?'离线快照':'5 秒刷新 · '+new Date(data.time*1000).toLocaleTimeString('zh-CN'));
 }
@@ -120,10 +142,10 @@ async function refresh(){
  busy=true;
  try{
   if(frozen){$('single').hidden=true;$('reload').hidden=true;paint(frozen);return}
-  const res=await fetch('multi.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  const res=await fetch(warp?'warp.json':'multi.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(!res.ok)throw Error(res.status);
   paint(await res.json());
- }catch(e){put('sync','连接中断');$('error').hidden=false;put('error','当前数据未刷新，请检查 SSH 转发和 bash gate2b.sh web。')}
+ }catch(e){put('sync','连接中断');$('error').hidden=false;put('error','当前数据未刷新，请检查 SSH 转发和 bash '+(warp?'warp':'gate2b')+'.sh web。')}
  finally{busy=false}
 }
 $('reload').onclick=refresh;refresh();if(!frozen)setInterval(refresh,5000);

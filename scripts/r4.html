@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R4 · 第一世界</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:34px 4%;background:#f5f5ed;color:#182e2c;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1450px;margin:auto}h1{font-size:32px;margin:8px 0 5px;letter-spacing:-1px}h2{font-size:19px;margin:30px 0 8px}small,.dim{font-size:13px;color:#577069}
+header{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;border-top:5px solid;padding-top:15px}
+strong{font-size:28px}#status{color:#06634f}#error{color:#b53b23;white-space:pre-wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:12px;margin-top:20px}
+article,section{background:#fff;border:1px solid #dce3dc;padding:16px;border-radius:10px;overflow:auto}
+.row{display:flex;justify-content:space-between;align-items:center;gap:7px}
+b{font-weight:650}progress{display:block;width:100%;height:8px;border:0;background:#ecede9;margin:12px 0;accent-color:#00866c}
+progress::-webkit-progress-bar{background:#ecede9}progress::-webkit-progress-value{background:#00866c}
+table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}th,td{padding:7px 12px;border-bottom:1px solid #ebede9}th:first-child,td:first-child{text-align:left}
+select,button{border:1px solid #abc3b8;padding:7px;background:white;color:inherit;border-radius:5px;font:inherit;max-width:100%;cursor:pointer}
+button{color:white;background:#125546}video{display:block;background:#132827;width:min(100%,512px);margin-top:12px;border-radius:6px}
+</style>
+<main>
+<header><div><b>R4　 /　 LYG0326　 ·　 PPO</b><h1>同一份策略，连过第一世界</h1><div id="status">连接中</div></div><div><strong id="overall"></strong><div id="time" class="dim"></div></div></header>
+<div id="error"></div>
+<div id="cards" class="grid"></div>
+<h2>四关与连打成绩</h2>
+<section><select id="view"><option value="dev">最近开发评估</option><option value="last-argmax">末次 · 确定性</option><option value="last-sample">末次 · 采样</option><option value="best-argmax">最佳 · 确定性</option><option value="best-sample">最佳 · 采样</option></select>
+<div id="scores"></div><small>数字为通过局数。正式开发每关 15 局，终测每关 30 局。连打需一命按顺序到达 2-1。短测仅检查流程。</small></section>
+<h2>评估录像</h2>
+<section><select id="round"></select> <button id="load">读取局次</button> <select id="episode" hidden></select><div id="note"></div><video hidden controls playsinline id="player"></video></section>
+<p class="dim">每 5 秒更新一次。各关按 1-1 至 1-4 排列。单卡余时只估算训练。整批结束时间在八组首轮开发评估完成后估算，含评估，较长的连打局可能使预计时间偏短。评估与训练分开统计。</p>
+</main>
+<script>
+const $=x=>document.getElementById(x), levels=['1-1','1-2','1-3','1-4'];
+const names=['只练 1-1','四关均分','课程学习','LSTM','RND','NovelD','LSTM + NovelD','分关 + 连打'];
+const fmt=x=>Number(x||0).toLocaleString('en-US'), byLevel=x=>levels.map(k=>fmt(x?.[k])).join(' / ');
+let data,rows,dir;
+function scores(){
+ const [key,mode]=$('view').value.split('-'), tasks=key=='dev'?levels:[...levels,'continuous','5-1','3-3','3-4','2-2'];
+ $('scores').innerHTML='<table><tr><th>组别</th>'+tasks.map(x=>'<th>'+(x=='continuous'?'连打':x)+'</th>').join('')+'</tr>'+data.jobs.map(j=>{
+ const d=key=='dev'?j.dev?.slice(-1)[0]?.counts:j[key]?.[mode];
+ return '<tr><td>'+j.id+' '+names[j.slot]+'</td>'+tasks.map(t=>'<td>'+(d?.[t]??'—')+'</td>').join('')+'</tr>'
+ }).join('')+'</table>';
+}
+function draw(d){
+ data=d;const s=d.state, wave=s.wave||'smoke', total=d.jobs.reduce((n,j)=>n+(j.step||0),0), budget=(wave=='smoke'?16384:8388608)*8;
+ $('status').textContent=(wave=='smoke'?'短测':'正式实验')+'　'+(d.active?'后台运行中':s.phase=='完成'?'已完成':'后台未运行')+'　·　磁盘剩余 '+d.free+' GiB'+(d.eta==null?'':'　·　整批预计 '+new Date((d.now+d.eta)*1000).toLocaleString()+' 结束');
+ $('error').textContent=s.error||'';$('overall').textContent=(100*total/budget).toFixed(1)+'%';
+ $('time').textContent=fmt(total)+' / '+fmt(budget)+' 步　·　'+new Date().toLocaleTimeString();
+ const clips=[];
+ $('cards').innerHTML=d.jobs.map(j=>{
+ const p=j.phase||'等待中', evaluating=p.startsWith('dev-')||['last','best'].includes(p);
+ const age=Math.max(0,Math.round(d.now-(j.updated||d.now)));
+ for(const dev of j.dev||[])clips.push(wave+'/'+j.id+'/dev-'+String(dev.rollout).padStart(4,'0'));
+ for(const key of ['last','best'])if(j[key])clips.push(wave+'/'+j.id+'/'+key);
+ return `<article><div class="row"><b>${j.id}　${names[j.slot]}</b><small>GPU ${j.slot}</small></div>
+ <div class="row"><span>${p} ${evaluating?j.evaluated+'/'+j.expected:''}</span><small>${age} 秒前</small></div>
+ <progress value="${j.step||0}" max="${j.budget||1}"></progress>
+ <div class="row"><b>${fmt(j.step)} 步</b><span>${j.sps||'—'} 步/秒</span></div>
+ <div class="dim">训练余时 ${j.sps?Math.ceil(j.train_left_s/60)+' 分钟':'待估'}　停滞 ${fmt(j.ends?.stall)}　跳关 ${fmt(j.ends?.warp)}</div>
+ <div class="dim">交互　${byLevel(j.levels)}</div><div class="dim">首过　${levels.map(k=>j.first?.[k]?fmt(j.first[k]):'—').join(' / ')}</div>
+ <div class="dim">内在分 ${fmt(Math.round(j.intrinsic||0))}　重复画面 ${fmt(Math.round(j.repeat||0))}</div></article>`;
+ }).join('');
+ const prev=$('round').value;
+ $('round').innerHTML=clips.map(c=>'<option>'+c+'</option>').join('');if(clips.includes(prev))$('round').value=prev;
+ $('load').disabled=!clips.length;scores();
+}
+async function refresh(){try{const r=await fetch('/status');draw(await r.json())}catch(e){$('error').textContent='连接中断，正在重试。请检查 SSH 隧道。'}}
+$('view').onchange=scores;
+$('load').onclick=async()=>{
+ dir='/'+$('round').value+'/';const r=await fetch(dir+'results.json');if(!r.ok){$('note').textContent='录像尚未就绪';return}
+ rows=(await r.json()).episodes;
+ $('episode').innerHTML=rows.map((x,i)=>`<option value="${i}">${x.task} · ${x.mode} · 空等 ${x.reset_frames} · ${x.end_reason}</option>`).join('');
+ $('episode').hidden=false;$('episode').onchange();
+};
+$('episode').onchange=()=>{const x=rows[+$('episode').value]; $('player').src=dir+x.video;$('note').textContent='原生回报 '+x.raw_return+'　最远 x '+x.max_x+'　决策 '+x.decision_steps+'　通过 '+(x.clears.join(' → ')||'—')};
+refresh();setInterval(refresh,5000);
+</script></html>

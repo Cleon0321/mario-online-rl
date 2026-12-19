@@ -38,22 +38,34 @@ def test_bad_masks_are_not_expanded(mask):
         run_multi.devices(mask)
 
 
-def test_launch_and_exit_tracking(tmp_path, monkeypatch):
-    order = '5,3,4,2,6,0,7,1'
+@pytest.mark.parametrize('mask', [None, '', '4,5,6', '4,5,6,6', '0,1,2,3,4,5,6,7'])
+def test_dual_mode_requires_four_explicit_gpus(mask):
+    with pytest.raises(SystemExit):
+        run_multi.devices(mask, '2')
+
+
+@pytest.mark.parametrize('order,per_gpu', [('5,3,4,2,6,0,7,1', '1'), ('4,5,6,7', '2')])
+def test_launch_and_exit_tracking(tmp_path, monkeypatch, order, per_gpu):
     monkeypatch.setenv('CUDA_VISIBLE_DEVICES', order)
-    monkeypatch.setattr(run_multi.subprocess, 'run', lambda *args, **kwargs: None)
+    monkeypatch.setenv('MARIO_JOBS_PER_GPU', per_gpu)
+    def probe(cmd, **kw):
+        assert int(cmd[-1]) == len(order.split(','))
+        assert kw['env']['CUDA_VISIBLE_DEVICES'] == order
+    monkeypatch.setattr(run_multi.subprocess, 'run', probe)
     worker_masks = []
     def spawn(cmd, **kw):
         mask = kw['env']['CUDA_VISIBLE_DEVICES']
         worker_masks.append(mask)
         assert cmd[-2] == 'src.train_dqn_v2'
-        return SimpleNamespace(pid=1000 + int(mask), poll=lambda: 1 if mask == '3' else 0)
+        index = len(worker_masks)
+        return SimpleNamespace(pid=1000 + index, poll=lambda: 1 if index == 2 else 0)
     monkeypatch.setattr(run_multi.subprocess, 'Popen', spawn)
     run_multi.prepare(tmp_path)
     with pytest.raises(SystemExit):
         run_multi.prepare(tmp_path)
     assert run_multi.supervise(tmp_path / 'multi2b') == 1
-    assert worker_masks == order.split(',')
+    assert worker_masks == order.split(',') * int(per_gpu)
+    assert [row['gpu'] for row in snapshot(tmp_path)['rows']] == worker_masks
     assert snapshot(tmp_path)['rows'][1]['status'] == '异常'
     assert len(list((tmp_path / 'multi2b').glob('*.log'))) == 8
 

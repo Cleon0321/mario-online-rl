@@ -47,10 +47,18 @@ function render(){
  set('speed',d.speed?d.speed.toFixed(old?2:1):'—');set('unit',d.unit+' / 秒 · 含评估 '+(d.step?fmt(d.step/d.elapsed):'—'));set('elapsed','已用 '+duration(d.elapsed));
  set('flags',d.train_flags??'—');set('updates',d.updates==null?'冻结模型诊断':fmt(d.updates)+' 次参数更新');
  set('eval',v?v.wins+' / '+v.n:'—');set('label',v?v.label:'等待评估');set('name',d.name+' · PID '+d.pid);set('metrics',d.metrics||'');
+ if(d.train_warp){
+  el('flags').previousElementSibling.textContent='训练跳关 / 触旗';
+  set('flags',d.train_warp.warps+' / '+d.train_flags);
+  el('eval').previousElementSibling.textContent=d.goal?'近期目标命中 · '+(d.goal==='any'?'任意':d.goal):'最近评估跳关';
+  set('eval',v?(v.goal_hits??v.warps)+' / '+v.n:'—');
+  const head=document.querySelector('thead tr');head.children[1].textContent='触旗';
+  const th=document.createElement('th');th.textContent=d.goal?'目标':'跳关';head.insertBefore(th,head.children[1]);
+ }
  set('plot1',old?'各组评估 · 平均最远 x':'近期训练 · 平均最远 x');set('plot2',old?'各组评估 · 平均原生回报':'近期训练 · 平均原生回报');
  el('empty').hidden=!!v;
  d.evaluations.slice().reverse().forEach(r=>{const tr=el('rows').insertRow();
- [r.label,r.wins+'/'+r.n,fmt(r.x),fmt(r.raw),r.death,r.timeout].forEach(n=>tr.insertCell().textContent=n);
+ [r.label,...(d.train_warp?[(r.goal_hits??r.warps)+'/'+r.n]:[]),r.wins+'/'+r.n,fmt(r.x),fmt(r.raw),r.death,r.timeout].forEach(n=>tr.insertCell().textContent=n);
  const td=tr.insertCell(),base=document.querySelector('footer a').getAttribute('href');
  if(r.clips){
    const select=document.createElement('select');select.append(new Option('选择录像 · '+r.n+' 局',''));

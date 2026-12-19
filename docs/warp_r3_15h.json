@@ -1,0 +1,392 @@
+{
+  "id": "warp-r3-15h",
+  "status": "implemented",
+  "base_run": "exp_warp_eps_w0_seed0",
+  "base_import_sha256": "0800af0485bbf1c3cce8b92035b7adcd420dfc1379b54b78d814491fc48ab2c7",
+  "time_budget": {
+    "wall_minutes": 900,
+    "parallel_jobs": 8,
+    "jobs_per_gpu": 1,
+    "startup_minutes": 15,
+    "planning_minutes_per_job": 210,
+    "finish_reserve_minutes": 45,
+    "work_cutoff_minutes": 855,
+    "latest_start_minutes": 645,
+    "order": "first_free_by_priority",
+    "extra_runs": "time_permitting_only"
+  },
+  "base": {
+    "env_id": "SuperMarioBros-1-2-v0",
+    "stack_size": 4,
+    "frame_skip": 4,
+    "max_pool": false,
+    "reset_noops": 30,
+    "stall_steps": 200,
+    "reward_scale": 50,
+    "flag_bonus_raw": 100,
+    "extra_death_penalty_raw": -50,
+    "max_episode_steps": 6000,
+    "gamma": 0.99,
+    "dev_n": 15,
+    "test_n": 30,
+    "icm": false,
+    "algorithm": "dqn",
+    "actions": [
+      [
+        "NOOP"
+      ],
+      [
+        "right"
+      ],
+      [
+        "right",
+        "A"
+      ],
+      [
+        "right",
+        "B"
+      ],
+      [
+        "right",
+        "A",
+        "B"
+      ],
+      [
+        "A"
+      ],
+      [
+        "left"
+      ],
+      [
+        "down"
+      ]
+    ],
+    "replay_capacity": 400000,
+    "n_step": 3,
+    "learning_starts": 10000,
+    "train_every": 4,
+    "lr": 0.0001,
+    "adam_eps": 0.00015,
+    "tau": 0.005,
+    "grad_clip": 10,
+    "batch_size": 64,
+    "total_steps": 2000000,
+    "eval_every": 200000,
+    "sample_eval": false,
+    "num_envs": 4,
+    "eval_workers": 5,
+    "record_all": true,
+    "isolated": true,
+    "save_periodic": true,
+    "track_level": [
+      1,
+      2
+    ],
+    "resident_replay": true,
+    "overlap_steps": true,
+    "epsilon_steps": 200000,
+    "epsilon_end": 0.05
+  },
+  "goal": {
+    "bonus_raw": 1000,
+    "unrewarded_exit_bonus_raw": 0,
+    "targets": [
+      "2-1",
+      "3-1",
+      "4-1"
+    ],
+    "only_first_change": true,
+    "end_training_on_any_change": true,
+    "bootstrap_across_change": false,
+    "eval_continues": true,
+    "require_no_missing_level": true
+  },
+  "area": {
+    "roof_x_inclusive": [
+      2700,
+      2799
+    ],
+    "roof_y_min": 245,
+    "drop_x_inclusive": [
+      2800,
+      3080
+    ],
+    "drop_y_inclusive": [
+      65,
+      165
+    ],
+    "exclude_surface": true,
+    "lock_to_first_drop": true,
+    "lip_x_by_destination": {
+      "2-1": 2984,
+      "3-1": 2920,
+      "4-1": 2856
+    },
+    "lip_y": 127,
+    "proxy_radius": 5,
+    "proxy_consecutive_frames": 2
+  },
+  "after_drop": {
+    "neutral": "remove_both_directions_per_raw_frame_from_first_drop",
+    "stall": "change_threshold_only_keep_max_x_and_idle",
+    "progress": {
+      "distance": "L1_to_target_lip",
+      "score": "max(0,192-distance)",
+      "bonus_raw": "2 * max(0,score-previous_peak)",
+      "initial_peak": 0,
+      "cap_raw_per_episode": 384
+    },
+    "rnd": {
+      "scope": "training_post_drop_nonterminal_1-2_only",
+      "input": "last_84x84_frame_divided_by_255",
+      "target": "conv16_8_4_relu_conv32_4_2_relu_flatten_linear64",
+      "predictor": "conv16_8_4_relu_conv32_4_2_relu_flatten_linear256_relu_linear64",
+      "prediction_error": "MSE_before_update",
+      "normalizer": "prior_EMA_0.99_first_ratio_1",
+      "coefficient_raw": 2,
+      "ratio_clip": [
+        0,
+        3
+      ],
+      "cap_raw_per_episode": 384,
+      "optimizer": "Adam",
+      "lr": 0.0001,
+      "batch_size": 32,
+      "updates_per_new_batch": 1,
+      "shared_policy_parameters": false,
+      "separate_random_stream": true
+    }
+  },
+  "conditions": {
+    "A": {
+      "goal": "any",
+      "neutral_after_drop": false,
+      "stall_after_drop": 200,
+      "auxiliary": "none",
+      "append_left_A": false
+    },
+    "B": {
+      "goal": "any",
+      "neutral_after_drop": true,
+      "stall_after_drop": 200,
+      "auxiliary": "none",
+      "append_left_A": false
+    },
+    "C": {
+      "goal": "4-1",
+      "neutral_after_drop": false,
+      "stall_after_drop": 200,
+      "auxiliary": "none",
+      "append_left_A": false
+    },
+    "D": {
+      "goal": "4-1",
+      "neutral_after_drop": true,
+      "stall_after_drop": 200,
+      "auxiliary": "none",
+      "append_left_A": false
+    },
+    "E": {
+      "goal": "4-1",
+      "neutral_after_drop": true,
+      "stall_after_drop": 1200,
+      "auxiliary": "none",
+      "append_left_A": false
+    },
+    "F": {
+      "goal": "4-1",
+      "neutral_after_drop": true,
+      "stall_after_drop": 1200,
+      "auxiliary": "progress",
+      "append_left_A": false
+    },
+    "G": {
+      "goal": "4-1",
+      "neutral_after_drop": true,
+      "stall_after_drop": 1200,
+      "auxiliary": "progress",
+      "append_left_A": true
+    },
+    "H": {
+      "goal": "4-1",
+      "neutral_after_drop": true,
+      "stall_after_drop": 1200,
+      "auxiliary": "rnd",
+      "append_left_A": false
+    },
+    "I": {
+      "goal": "3-1",
+      "neutral_after_drop": true,
+      "stall_after_drop": 1200,
+      "auxiliary": "none",
+      "append_left_A": false
+    },
+    "J": {
+      "goal": "3-1",
+      "neutral_after_drop": true,
+      "stall_after_drop": 1200,
+      "auxiliary": "progress",
+      "append_left_A": false
+    }
+  },
+  "evaluation": {
+    "main": "last",
+    "primary_contrast": [
+      "F",
+      "E"
+    ],
+    "common_outcomes": [
+      "2-1",
+      "3-1",
+      "4-1",
+      "normal_flag",
+      "death_before_change",
+      "timeout_before_change",
+      "other_or_unverified"
+    ],
+    "selection": [
+      "dev_goal_count",
+      "dev_normal_flags",
+      "dev_level_raw_mean",
+      "earlier_step"
+    ],
+    "dev_seeds": [
+      10000,
+      10001,
+      10002,
+      10003,
+      10004
+    ],
+    "episodes_per_seed": 3,
+    "final_seed_noops": [
+      [
+        50000,
+        4,
+        6,
+        5
+      ],
+      [
+        50001,
+        18,
+        29,
+        8
+      ],
+      [
+        50002,
+        30,
+        25,
+        17
+      ],
+      [
+        50003,
+        23,
+        12,
+        20
+      ],
+      [
+        50009,
+        3,
+        7,
+        28
+      ],
+      [
+        50033,
+        14,
+        16,
+        21
+      ],
+      [
+        50061,
+        9,
+        13,
+        27
+      ],
+      [
+        50163,
+        26,
+        15,
+        24
+      ],
+      [
+        50197,
+        2,
+        1,
+        19
+      ],
+      [
+        64251,
+        11,
+        10,
+        22
+      ]
+    ],
+    "final_columns": [
+      "seed",
+      "noop_first",
+      "noop_second",
+      "noop_third"
+    ],
+    "test_training_exploration": false,
+    "training_reward_in_eval": false,
+    "eval_stall_steps": null
+  },
+  "queue_key": "condition_letter_followed_by_training_seed",
+  "queue": [
+    {
+      "priority": 1,
+      "required_for_core": true,
+      "ids": [
+        "A1",
+        "B1",
+        "C1",
+        "D1",
+        "E1",
+        "F1",
+        "G1",
+        "H1"
+      ]
+    },
+    {
+      "priority": 2,
+      "required_for_core": true,
+      "ids": [
+        "I1",
+        "J1",
+        "C2",
+        "D2",
+        "E2",
+        "F2",
+        "G2",
+        "H2"
+      ]
+    },
+    {
+      "priority": 3,
+      "required_for_core": true,
+      "ids": [
+        "A2",
+        "B2",
+        "I2",
+        "J2",
+        "E3",
+        "F3",
+        "G3",
+        "H3"
+      ]
+    },
+    {
+      "priority": 4,
+      "required_for_core": false,
+      "ids": [
+        "A3",
+        "B3",
+        "C3",
+        "D3",
+        "I3",
+        "J3",
+        "E4",
+        "F4"
+      ]
+    }
+  ]
+}

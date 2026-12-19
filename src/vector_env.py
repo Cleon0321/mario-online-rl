@@ -6,7 +6,11 @@ from .mario_env_v2 import MarioEnv,episode
 
 def worker(conn,buf,i,shape,cfg,seed):
     shared=np.frombuffer(buf,dtype=np.uint8).reshape(shape)[i]
-    env=MarioEnv(cfg,seed,training=True)
+    cls=MarioEnv
+    if cfg.get("course") and cfg.get("algorithm")=="dqn":
+        from .course_features import CourseEnv
+        cls=CourseEnv
+    env=cls(cfg,seed,training=True)
     try:
         shared[:]=env.reset()
         conn.send(None)
@@ -18,7 +22,10 @@ def worker(conn,buf,i,shape,cfg,seed):
             done=t or tr
             # Save the real last stack on time cuts, before an automatic reset.
             shared[:]=env.reset() if done else obs
-            conn.send((r,t,tr,info['frames_executed'],episode(info) if done else None,obs if tr else None))
+            row=(r,t,tr,info['frames_executed'],episode(info) if done else None,obs if tr else None)
+            if cfg.get('rnd'):
+                row+=(bool(not done and info['warp']['drop'] and not info['level_missing']),)
+            conn.send(row)
     finally:
         env.close()
         conn.close()
@@ -53,7 +60,10 @@ class Vector:
             c.send(int(a))
 
     def step_wait(self):
-        return list(zip(*(c.recv() for c in self.conns)))
+        rows=list(zip(*(c.recv() for c in self.conns)))
+        if len(rows)==7:
+            self.rnd_active=rows.pop()
+        return rows
 
     def close(self):
         for c in self.conns:

@@ -63,6 +63,7 @@ class Live:
         self.path = directory
         self.group = group
         self.isolated = isolated
+        self.history_limit = 800
         self.start = time.time()
         self.data = dict(name=directory.name, phase=phase, status='运行中', pid=os.getpid(),
                          step=0, total=total, unit=unit, note=note, history=[], evaluations=[])
@@ -76,9 +77,9 @@ class Live:
     def point(self, row):
         self.data['history'].append(row)
         self.log('update',**row)
-        if len(self.data['history'])>800:
+        if len(self.data["history"])>self.history_limit:
             # Plot a rolling window. Full history is retained in events.jsonl.
-            self.data['history']=self.data['history'][-800:]
+            self.data['history']=self.data['history'][-self.history_limit:]
 
     def evaluated(self, row):
         self.data['evaluations'].append(row)

@@ -82,7 +82,7 @@ def collect(policy,vec,cfg,beat,device):
     return batch,episodes,frames,np.bincount(acts.ravel(),minlength=policy.actor.out_features)
 
 
-def optimize(policy,opt,batch,cfg):
+def optimize(policy,opt,batch,cfg,normalize=None):
     obs,a,old,adv,ret=batch
     stats=[]
     for _ in range(cfg['epochs']):
@@ -91,7 +91,10 @@ def optimize(policy,opt,batch,cfg):
             dist=Categorical(logits=logits,validate_args=False)
             logratio=dist.log_prob(a[j])-old[j]
             ratio=logratio.exp()
-            advantage=(adv[j]-adv[j].mean())/(adv[j].std(unbiased=False)+1e-8)
+            if normalize is None:
+                advantage=(adv[j]-adv[j].mean())/(adv[j].std(unbiased=False)+1e-8)
+            else:
+                advantage=normalize(adv[j],j)
             clipped=ratio.clamp(1-cfg['clip'],1+cfg['clip'])
             pg=-torch.minimum(ratio*advantage,clipped*advantage).mean()
             vf=0.5*(ret[j]-value).square().mean()

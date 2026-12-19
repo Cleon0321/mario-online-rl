@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R6 · 跨世界泛化实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f0;color:#173537;font:15px/1.6 system-ui;font-variant-numeric:tabular-nums}
+main{max-width:1600px;margin:auto;padding:3vw}header,section{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,39px)}h2{font-size:24px}#total{font-size:36px;font-weight:750}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:13px;margin:14px 0}
+article{padding:16px;background:white;border-radius:14px;border:1px solid #d9e1db}small,details{font-size:13px;color:#55706b}
+progress{display:block;width:100%;height:12px;accent-color:#008577;margin:10px 0}b,#summary{color:#007769}
+.warn{color:#a53518;border-color:#db734f}summary,select{cursor:pointer}select{padding:5px;border-radius:7px;border:1px solid #c5d7d1;background:white;color:inherit}
+</style><main><header><h1>R6 · 跨世界泛化实验</h1><div id="total">…</div></header>
+<progress id="bar" max="1"></progress><p id="summary">连接中</p>
+<p id="eta"></p><p>每组训练 4、8、12 或 16 关。开发评估只用训练关。全部模型冻结后统一测试世界 5～8。</p>
+<section><small id="stamp"></small><label>排序　<select id="order"><option value="gpu">按 GPU</option><option value="id">按方法</option><option value="step">进度从慢到快</option></select></label></section>
+<div id="grid"></div><small>开发成绩为最近一轮确定性通关局数，每关 15 局。主指标为末次权重在 11 个留出关卡的确定性通关率。进度条只计训练步数，超过 4 分钟未更新的活跃任务标红。</small></main>
+<script>
+const el=id=>document.getElementById(id),num=n=>n.toLocaleString('en-US'),pct=n=>(100*n).toFixed(2)+'%';
+let last;
+function render(data){
+ let g=[...data.groups],steps=g.reduce((a,b)=>a+b.step,0),target=g.reduce((a,b)=>a+b.budget,0);
+ el('bar').value=steps/target;el('total').textContent=pct(steps/target);
+ let mode=data.name=='smoke'?'独立短测':data.complete?'全部验收':data.frozen?'统一终测':'正式训练';
+ el('summary').textContent=mode+'　'+num(steps)+' / '+num(target)+' 步　训练到顶 '+g.filter(t=>t.step===t.budget).length+'/32　验收 '+g.filter(t=>t.phase=='已验收').length+'/32　预警 '+g.filter(t=>t.warning).length+'　磁盘剩余 '+data.free+' GiB';
+ let slowest=Math.max(...g.map(t=>t.sps?(t.budget-t.step)/t.sps:0));
+ el('eta').textContent=slowest&&g.every(t=>t.sps)?'按当前速度，最慢组还需约 '+(slowest/3600).toFixed(1)+' 小时训练，另计评估和录像时间。':'';
+ let key=el('order').value;
+ g.sort((a,b)=>key==='id'?a.id.localeCompare(b.id):a[key]-b[key]);
+ let open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.id));
+ el('grid').innerHTML=g.map(t=>{
+ const wins=t.dev.length?Object.values(t.dev[t.dev.length-1].wins):[],score=t.results.last?.primary.argmax;
+ const ev=/^(dev|last|best|matched)/.test(t.phase)?' '+t.evaluated+'/'+t.expected:'';
+ return `<article class="${t.warning?'warn':''}"><section><h2>${t.id}</h2><small>GPU ${t.gpu} · ${t.age} 秒前</small></section>
+ <section><b>${t.phase}${ev}</b><span>${pct(t.step/t.budget)}</span></section><progress value="${t.step}" max="${t.budget}"></progress>
+ <section><strong>${num(t.step)} 步</strong><span>${t.sps||'—'} 步/秒</span></section>
+ <small>${num(t.updates)} 次更新 · 已保存第 ${t.saved} 批 · 恢复 ${t.restarts} 次</small>
+ <p>开发 ${t.dev.length} 轮　${wins.length?wins.reduce((a,b)=>a+b,0)+' / '+wins.length*(data.name==='smoke'?1:15):'待评估'}</p>
+ ${score!=null?'<b>主指标 '+pct(score)+'</b>':''}
+ <details id="${t.id}" ${open.has(t.id)?'open':''}><summary>分关步数、训练通关和开发成绩</summary>
+ ${Object.keys(t.levels).sort().map(k=>k+'　'+num(t.levels[k])+' 步　'+(t.wins[k]||0)+' 胜　开发 '+(t.dev.at(-1)?.wins[k]??'—')).join('<br>')}</details></article>`}).join('');
+}
+async function update(){try{last=await (await fetch('/status.json')).json();render(last);
+el('stamp').textContent='每 10 秒刷新 · '+new Date().toLocaleTimeString()}catch(e){el('stamp').textContent='连接中断，显示上次数据，正在重试'}}
+el('order').onchange=()=>last&&render(last);update();setInterval(update,10000);
+</script></html>

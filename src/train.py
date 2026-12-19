@@ -14,7 +14,7 @@ import numpy as np
 import torch
 import imageio.v2 as imageio
 import distutils.version  # PyTorch 1.10 expects this submodule on Python 3.8
-from torch.utils.tensorboard import SummaryWriter
+from .tb_writer import SummaryWriter
 from .dqn import QNetwork, Replay, learn, model_hash
 from .mario_env import MarioEnv
 
